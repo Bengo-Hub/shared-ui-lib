@@ -10,3 +10,4 @@ export {
   type PublicTenantBranding,
   type AppIdentity,
 } from './service-name';
+export { TenantLogo, type TenantLogoProps, type TenantLogoSize } from './tenant-logo';

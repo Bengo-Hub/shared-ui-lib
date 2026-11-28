@@ -1,7 +1,8 @@
-import { ServiceBrandingEntry } from '../branding/index.js';
-export { serviceAppName, serviceBrandingEntry, serviceBrandingMap, serviceFullName, serviceShortName, tenantBrandWord } from '../branding/index.js';
+import { S as ServiceBrandingEntry } from '../../service-name-0V_rOWyS.js';
+export { s as serviceAppName, a as serviceBrandingEntry, b as serviceBrandingMap, c as serviceFullName, d as serviceShortName, t as tenantBrandWord } from '../../service-name-0V_rOWyS.js';
 import * as react_jsx_runtime from 'react/jsx-runtime';
 import { ReactNode } from 'react';
+import { h as AppSidebarProps, a as AppSidebarBrand } from '../../app-sidebar-CUjWcUEy.js';
 
 /**
  * Dependency-free tenant-brand cache backed by native IndexedDB.
@@ -41,6 +42,9 @@ declare const defaultTenantCacheAdapter: TenantCacheAdapter;
 interface TenantBrandMetadata {
     logo_url?: string;
     logoUrl?: string;
+    /** Reverse logo for dark backgrounds. */
+    logo_dark_url?: string;
+    logoDarkUrl?: string;
     primary_color?: string;
     primaryColor?: string;
     secondary_color?: string;
@@ -62,6 +66,7 @@ interface TenantResponse {
     status?: string;
     use_case?: string;
     logo_url?: string;
+    logo_dark_url?: string;
     brand_colors?: TenantBrandColors;
     contact_email?: string;
     website?: string;
@@ -72,6 +77,8 @@ interface TenantBrand {
     name: string;
     slug: string;
     logoUrl: string | null;
+    /** Reverse logo for dark mode (auth-api `logo_dark_url` or metadata). Optional; TenantLogo falls back to `logoUrl`. */
+    logoDarkUrl?: string | null;
     primaryColor: string | null;
     secondaryColor: string | null;
     orgName: string;
@@ -153,4 +160,20 @@ interface TenantBrandingProviderProps {
 declare function TenantBrandingProvider({ children, slug, authApiBase, cache, defaultPrimaryColor, defaultSecondaryColor, applyCssVariables, }: TenantBrandingProviderProps): react_jsx_runtime.JSX.Element;
 declare function useTenantBranding(): TenantBrandingContextType;
 
-export { ServiceBrandingEntry, type TenantBrand, type TenantBrandColors, type TenantBrandMetadata, type TenantBrandingContextType, TenantBrandingProvider, type TenantBrandingProviderProps, type TenantCacheAdapter, type TenantResponse, defaultTenantCacheAdapter, fetchTenantBySlug, kvKey, parseBrandFromTenant, readableForegroundHsl, serviceBrandingFor, useTenantBranding };
+interface TenantAppSidebarProps extends Omit<AppSidebarProps, 'brand'> {
+    /** Overrides for the brand; anything left out comes from the current tenant. */
+    brand?: Partial<AppSidebarBrand>;
+    /** App name for the header when the tenant has no logo, e.g. "POS" gives "Acme POS". */
+    appName?: string;
+    /** auth-api service key so a tenant's own app name ("Loft Till") wins over `appName`. */
+    serviceKey?: string;
+}
+/**
+ * AppSidebar with the brand filled from TenantBrandingProvider: the current tenant's logo, dark
+ * logo and name. Import it from this same subpath as the provider
+ * (`@bengo-hub/shared-ui-lib/tenant`) so both share one context. Colours already follow the tenant
+ * through the provider's CSS variables.
+ */
+declare function TenantAppSidebar({ brand, appName, serviceKey, ...rest }: TenantAppSidebarProps): react_jsx_runtime.JSX.Element;
+
+export { ServiceBrandingEntry, TenantAppSidebar, type TenantAppSidebarProps, type TenantBrand, type TenantBrandColors, type TenantBrandMetadata, type TenantBrandingContextType, TenantBrandingProvider, type TenantBrandingProviderProps, type TenantCacheAdapter, type TenantResponse, defaultTenantCacheAdapter, fetchTenantBySlug, kvKey, parseBrandFromTenant, readableForegroundHsl, serviceBrandingFor, useTenantBranding };

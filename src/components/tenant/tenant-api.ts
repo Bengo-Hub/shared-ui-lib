@@ -16,6 +16,9 @@ export type { ServiceBrandingEntry };
 export interface TenantBrandMetadata {
   logo_url?: string;
   logoUrl?: string;
+  /** Reverse logo for dark backgrounds. */
+  logo_dark_url?: string;
+  logoDarkUrl?: string;
   primary_color?: string;
   primaryColor?: string;
   secondary_color?: string;
@@ -40,6 +43,7 @@ export interface TenantResponse {
   use_case?: string;
   // Top-level fields (auth-api v2 response shape — preferred)
   logo_url?: string;
+  logo_dark_url?: string;
   brand_colors?: TenantBrandColors;
   contact_email?: string;
   website?: string;
@@ -52,6 +56,8 @@ export interface TenantBrand {
   name: string;
   slug: string;
   logoUrl: string | null;
+  /** Reverse logo for dark mode (auth-api `logo_dark_url` or metadata). Optional; TenantLogo falls back to `logoUrl`. */
+  logoDarkUrl?: string | null;
   primaryColor: string | null;
   secondaryColor: string | null;
   orgName: string;
@@ -77,6 +83,7 @@ export function parseBrandFromTenant(t: TenantResponse): TenantBrand {
   // Prefer top-level fields (auth-api v2); fall back to metadata
   const meta = (t.metadata || {}) as TenantBrandMetadata;
   const logoUrl = t.logo_url ?? meta.logo_url ?? meta.logoUrl ?? null;
+  const logoDarkUrl = t.logo_dark_url ?? meta.logo_dark_url ?? meta.logoDarkUrl ?? null;
   const primaryColor = t.brand_colors?.primary ?? (meta.primary_color ?? meta.primaryColor) ?? null;
   const secondaryColor = t.brand_colors?.secondary ?? (meta.secondary_color ?? meta.secondaryColor) ?? null;
   const orgName = (meta.org_name ?? meta.orgName) ?? t.name ?? '';
@@ -87,6 +94,7 @@ export function parseBrandFromTenant(t: TenantResponse): TenantBrand {
     name: t.name ?? '',
     slug: t.slug ?? '',
     logoUrl: typeof logoUrl === 'string' ? logoUrl : null,
+    logoDarkUrl: typeof logoDarkUrl === 'string' && logoDarkUrl ? logoDarkUrl : null,
     primaryColor: typeof primaryColor === 'string' ? primaryColor : null,
     secondaryColor: typeof secondaryColor === 'string' ? secondaryColor : null,
     orgName: typeof orgName === 'string' ? orgName : (t.name ?? ''),

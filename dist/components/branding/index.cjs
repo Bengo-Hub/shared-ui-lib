@@ -1,5 +1,8 @@
 'use strict';
 
+var react = require('react');
+var jsxRuntime = require('react/jsx-runtime');
+
 // src/components/branding/service-name.ts
 var SHORT_NAME_MAX = 12;
 var LEADING_WORDS = /* @__PURE__ */ new Set([
@@ -126,6 +129,100 @@ function resolveAppIdentity(tenant, opts) {
   };
 }
 
+// src/components/navigation/app-sidebar-model.ts
+function brandInitials(name) {
+  const words = (name || "").trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "";
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[1][0]).toUpperCase();
+}
+var HEIGHT = {
+  sidebar: "h-10",
+  topnav: "h-8",
+  mark: "h-8"
+};
+var TILE = {
+  sidebar: "h-10 w-10 rounded-xl text-sm",
+  topnav: "h-8 w-8 rounded-lg text-xs",
+  mark: "h-8 w-8 rounded-lg text-xs"
+};
+var NAME = {
+  sidebar: "text-base",
+  topnav: "text-sm",
+  mark: "text-sm"
+};
+var SQUARE_RATIO = 1.3;
+function TenantLogo({
+  name,
+  logoUrl,
+  darkLogoUrl,
+  iconUrl,
+  size = "sidebar",
+  showName = "auto",
+  badge,
+  maxWidth = 180,
+  priority = false,
+  className = "",
+  nameClassName = ""
+}) {
+  const [lightFailed, setLightFailed] = react.useState(false);
+  const [darkFailed, setDarkFailed] = react.useState(false);
+  const [iconFailed, setIconFailed] = react.useState(false);
+  const [ratio, setRatio] = react.useState(null);
+  react.useEffect(() => {
+    setLightFailed(false);
+    setRatio(null);
+  }, [logoUrl]);
+  react.useEffect(() => setDarkFailed(false), [darkLogoUrl]);
+  react.useEffect(() => setIconFailed(false), [iconUrl]);
+  const isMark = size === "mark";
+  const light = !lightFailed && logoUrl ? logoUrl : null;
+  const dark = !darkFailed && darkLogoUrl ? darkLogoUrl : null;
+  const icon = !iconFailed && iconUrl ? iconUrl : null;
+  const loading = priority ? "eager" : "lazy";
+  let image;
+  let hasImage = true;
+  if (isMark && icon) {
+    image = /* @__PURE__ */ jsxRuntime.jsx("img", { src: icon, alt: name, width: 32, height: 32, loading, decoding: "async", onError: () => setIconFailed(true), className: "h-8 w-8 shrink-0 rounded-lg object-contain" });
+  } else if (light) {
+    const imgClass = isMark ? "h-8 w-8 shrink-0 rounded-lg object-contain" : `${HEIGHT[size]} w-auto shrink-0 object-contain object-left`;
+    const style = isMark ? void 0 : { maxWidth };
+    const lightImg = /* @__PURE__ */ jsxRuntime.jsx(
+      "img",
+      {
+        src: light,
+        alt: name,
+        loading,
+        fetchPriority: priority ? "high" : void 0,
+        decoding: "async",
+        onError: () => setLightFailed(true),
+        onLoad: (e) => {
+          const el = e.currentTarget;
+          if (el.naturalHeight > 0) setRatio(el.naturalWidth / el.naturalHeight);
+        },
+        style,
+        className: dark ? `${imgClass} dark:hidden` : imgClass
+      }
+    );
+    image = dark ? /* @__PURE__ */ jsxRuntime.jsxs(jsxRuntime.Fragment, { children: [
+      lightImg,
+      /* @__PURE__ */ jsxRuntime.jsx("img", { src: dark, alt: name, loading, decoding: "async", onError: () => setDarkFailed(true), style, className: `${imgClass} hidden dark:block` })
+    ] }) : lightImg;
+  } else {
+    hasImage = false;
+    const initials = brandInitials(name);
+    image = /* @__PURE__ */ jsxRuntime.jsx("span", { "aria-hidden": "true", className: `grid shrink-0 place-items-center bg-primary font-bold text-primary-foreground shadow-sm ${TILE[size]}`, children: initials || "\u2022" });
+  }
+  const nameVisible = !isMark && !!name && (showName === true || showName === "auto" && (!hasImage || ratio !== null && ratio <= SQUARE_RATIO));
+  return /* @__PURE__ */ jsxRuntime.jsxs("span", { className: `inline-flex min-w-0 items-center gap-3 ${className}`, children: [
+    image,
+    nameVisible && /* @__PURE__ */ jsxRuntime.jsx("span", { className: `min-w-0 truncate font-bold tracking-tight text-foreground ${NAME[size]} ${nameClassName}`, children: name }),
+    !hasImage && !nameVisible && name && /* @__PURE__ */ jsxRuntime.jsx("span", { className: "sr-only", children: name }),
+    badge && !isMark && /* @__PURE__ */ jsxRuntime.jsx("span", { className: "shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-secondary-foreground", children: badge })
+  ] });
+}
+
+exports.TenantLogo = TenantLogo;
 exports.resolveAppIdentity = resolveAppIdentity;
 exports.serviceAppName = serviceAppName;
 exports.serviceBrandingEntry = serviceBrandingEntry;

@@ -1,5 +1,7 @@
 import * as react_jsx_runtime from 'react/jsx-runtime';
 import { ComponentType, ReactNode } from 'react';
+export { A as AppSidebar, a as AppSidebarBrand, b as AppSidebarGroup, j as AppSidebarIcon, c as AppSidebarItem, d as AppSidebarLabels, e as AppSidebarLinkComponent, f as AppSidebarMenuButton, g as AppSidebarMenuButtonProps, h as AppSidebarProps, i as AppSidebarUser, k as isSidebarItemActive, l as isSidebarItemVisible, s as sidebarBadgeText, v as visibleSidebarGroups } from '../../app-sidebar-CUjWcUEy.cjs';
+export { T as TenantLogo, a as TenantLogoProps, b as TenantLogoSize } from '../../tenant-logo-BFSFhyGf.cjs';
 
 interface MobileNavTab {
     key: string;
@@ -50,4 +52,23 @@ interface MobileBottomNavProps {
  */
 declare function MobileBottomNav({ tabs, centerAction, onOpenMore, moreLabel, LinkComponent, className, }: MobileBottomNavProps): react_jsx_runtime.JSX.Element;
 
-export { MobileBottomNav, type MobileBottomNavCenterAction, type MobileBottomNavProps, type MobileNavLinkComponent, type MobileNavTab };
+interface ThemeToggleButtonProps {
+    /**
+     * Controlled mode: whether dark mode is on. Pass it together with `onToggle` when the app runs
+     * its own theme source (next-themes: `isDark={resolvedTheme === 'dark'}`,
+     * `onToggle={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}`).
+     * Left out, the button manages the `dark` class on `<html>` itself and remembers the choice in
+     * localStorage under `theme`, the same key and class next-themes uses.
+     */
+    isDark?: boolean;
+    onToggle?: () => void;
+    /** Accessible name. Defaults to "Dark mode"; the pressed state tells whether it is on. */
+    label?: string;
+    /** Show the label text next to the icon. */
+    showLabel?: boolean;
+    className?: string;
+}
+/** A 44px dark-mode switch used in the AppSidebar account card, also usable on its own. */
+declare function ThemeToggleButton({ isDark, onToggle, label, showLabel, className }: ThemeToggleButtonProps): react_jsx_runtime.JSX.Element;
+
+export { MobileBottomNav, type MobileBottomNavCenterAction, type MobileBottomNavProps, type MobileNavLinkComponent, type MobileNavTab, ThemeToggleButton, type ThemeToggleButtonProps };

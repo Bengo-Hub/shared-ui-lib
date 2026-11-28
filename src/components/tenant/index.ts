@@ -28,3 +28,4 @@ export {
   type TenantBrandingProviderProps,
   type TenantBrandingContextType,
 } from './tenant-branding-provider';
+export { TenantAppSidebar, type TenantAppSidebarProps } from './tenant-app-sidebar';
