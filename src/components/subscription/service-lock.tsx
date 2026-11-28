@@ -43,7 +43,8 @@ export function useServiceUpgrade(serviceTag: string): {
     params.set("service", serviceTag);
     if (plan?.planCode) params.set("plan", plan.planCode);
     const qs = params.toString();
-    return `${base}/plans${qs ? `?${qs}` : ""}`;
+    // Every upgrade goes to the subscriptions billing page (owner, 2026-11-28).
+    return `${base}/billing${qs ? `?${qs}` : ""}`;
   }, [e.upgradeBaseUrl, serviceTag, plan?.planCode]);
   return { locked, isLoading: !!e.isLoading, plan, tierLabel, upgradeHref };
 }

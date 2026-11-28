@@ -51,7 +51,9 @@ export function useFeatureUpgrade(feature: string): {
     if (entry?.serviceTag) params.set("service", entry.serviceTag);
     if (entry?.minPlanCode) params.set("plan", entry.minPlanCode);
     const qs = params.toString();
-    return `${base}/plans${qs ? `?${qs}` : ""}`;
+    // Every upgrade goes to the subscriptions billing page (owner, 2026-11-28): plan changes, add-ons
+    // and payment live there in one place.
+    return `${base}/billing${qs ? `?${qs}` : ""}`;
   }, [e.upgradeBaseUrl, entry?.serviceTag, entry?.minPlanCode]);
   return { locked, isLoading: !!e.isLoading, entry, tierLabel, upgradeHref };
 }

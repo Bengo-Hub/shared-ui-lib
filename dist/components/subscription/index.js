@@ -847,7 +847,7 @@ function useFeatureUpgrade(feature) {
     if (entry?.serviceTag) params.set("service", entry.serviceTag);
     if (entry?.minPlanCode) params.set("plan", entry.minPlanCode);
     const qs = params.toString();
-    return `${base}/plans${qs ? `?${qs}` : ""}`;
+    return `${base}/billing${qs ? `?${qs}` : ""}`;
   }, [e.upgradeBaseUrl, entry?.serviceTag, entry?.minPlanCode]);
   return { locked, isLoading: !!e.isLoading, entry, tierLabel, upgradeHref };
 }
@@ -1014,7 +1014,7 @@ function useServiceUpgrade(serviceTag) {
     params.set("service", serviceTag);
     if (plan?.planCode) params.set("plan", plan.planCode);
     const qs = params.toString();
-    return `${base}/plans${qs ? `?${qs}` : ""}`;
+    return `${base}/billing${qs ? `?${qs}` : ""}`;
   }, [e.upgradeBaseUrl, serviceTag, plan?.planCode]);
   return { locked, isLoading: !!e.isLoading, plan, tierLabel, upgradeHref };
 }
