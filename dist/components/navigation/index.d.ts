@@ -1,7 +1,7 @@
 import * as react_jsx_runtime from 'react/jsx-runtime';
 import { ComponentType, ReactNode } from 'react';
-export { A as AppSidebar, a as AppSidebarBrand, b as AppSidebarGroup, j as AppSidebarIcon, c as AppSidebarItem, d as AppSidebarLabels, e as AppSidebarLinkComponent, f as AppSidebarMenuButton, g as AppSidebarMenuButtonProps, h as AppSidebarProps, i as AppSidebarUser, k as isSidebarItemActive, l as isSidebarItemVisible, s as sidebarBadgeText, v as visibleSidebarGroups } from '../../app-sidebar-CUjWcUEy.js';
-export { T as TenantLogo, a as TenantLogoProps, b as TenantLogoSize } from '../../tenant-logo-BFSFhyGf.js';
+export { A as AppSidebar, a as AppSidebarBrand, b as AppSidebarGroup, j as AppSidebarIcon, c as AppSidebarItem, d as AppSidebarLabels, e as AppSidebarLinkComponent, f as AppSidebarMenuButton, g as AppSidebarMenuButtonProps, h as AppSidebarProps, i as AppSidebarUser, k as isSidebarItemActive, l as isSidebarItemVisible, s as sidebarBadgeText, v as visibleSidebarGroups } from '../../app-sidebar-lUM2d1LE.js';
+export { T as TenantLogo, a as TenantLogoProps, b as TenantLogoSize } from '../../tenant-logo-BKl0CD8r.js';
 
 interface MobileNavTab {
     key: string;

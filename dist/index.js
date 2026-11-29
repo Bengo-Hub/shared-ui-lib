@@ -4901,12 +4901,12 @@ function brandInitials(name) {
   return (words[0][0] + words[1][0]).toUpperCase();
 }
 var HEIGHT = {
-  sidebar: "h-10",
+  sidebar: "h-12",
   topnav: "h-8",
   mark: "h-8"
 };
 var TILE = {
-  sidebar: "h-10 w-10 rounded-xl text-sm",
+  sidebar: "h-12 w-12 rounded-xl text-base",
   topnav: "h-8 w-8 rounded-lg text-xs",
   mark: "h-8 w-8 rounded-lg text-xs"
 };
@@ -5206,24 +5206,24 @@ function BrandBlock({
   LinkComponent,
   onNavigate
 }) {
-  const showName = brand.logoVariant === "wordmark" ? false : brand.logoVariant === "mark" ? true : "auto";
   const content = /* @__PURE__ */ jsxs(Fragment, { children: [
-    /* @__PURE__ */ jsx("span", { className: cx4("flex min-w-0", rail && "lg:hidden"), children: /* @__PURE__ */ jsx(
+    /* @__PURE__ */ jsx("span", { className: cx4("flex min-w-0 flex-1", rail && "lg:hidden"), children: /* @__PURE__ */ jsx(
       TenantLogo,
       {
         size: "sidebar",
         name: brand.name,
         logoUrl: brand.logoUrl,
         darkLogoUrl: brand.darkLogoUrl,
-        showName,
-        maxWidth: brand.badge ? 150 : 180,
+        showName: false,
+        maxWidth: "100%",
+        className: "w-full",
         priority: true
       }
     ) }),
     rail && /* @__PURE__ */ jsx("span", { className: "hidden lg:inline-flex", children: /* @__PURE__ */ jsx(TenantLogo, { size: "mark", name: brand.name, logoUrl: brand.logoUrl, darkLogoUrl: brand.darkLogoUrl, iconUrl: brand.iconUrl }) }),
     brand.badge && /* @__PURE__ */ jsx(RoleBadge, { text: brand.badge, rail })
   ] });
-  const wrapClass = cx4("flex min-w-0 items-center gap-3 rounded-xl", rail && "lg:justify-center");
+  const wrapClass = cx4("flex min-w-0 flex-1 items-center gap-3 rounded-xl", rail && "lg:justify-center");
   if (brand.href) {
     return /* @__PURE__ */ jsx(LinkComponent, { href: brand.href, onClick: onNavigate, title: brand.name, "aria-label": brand.name, className: cx4(wrapClass, "min-h-11", FOCUS_RING), children: content });
   }

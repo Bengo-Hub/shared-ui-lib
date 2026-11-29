@@ -78,9 +78,8 @@ interface AppSidebarBrand {
     /** Square mark for the collapsed rail when `logoUrl` is a wide wordmark. */
     iconUrl?: string | null;
     /**
-     * Whether the name shows beside the logo. Left out, TenantLogo decides from the image's shape
-     * (name beside a square mark, hidden next to a wide wordmark). "mark" forces the name on,
-     * "wordmark" forces it off.
+     * @deprecated The sidebar header shows the logo only since v0.1.161 (the top nav names the app),
+     * so this no longer changes anything. Kept so existing callers compile.
      */
     logoVariant?: 'mark' | 'wordmark';
     /** Small role pill after the name, e.g. "Staff" or "Admin". */

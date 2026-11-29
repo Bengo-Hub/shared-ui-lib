@@ -15,8 +15,8 @@ export { ImageLoaderProps, MEDIA_IMAGE_WIDTHS, MediaImage, MediaImageProps, Tran
 import { TimeZoneUser, TimeZoneTenant } from './components/format/index.cjs';
 export { DEFAULT_TIME_ZONE, DateFormatOptions, DateInput, applyUserTimeZone, formatDate, formatDateTime, formatTime, getActiveTimeZone, isValidTimeZone, resolveTimeZone, setActiveTimeZone, subscribeTimeZone, toUserZone } from './components/format/index.cjs';
 export { MobileBottomNav, MobileBottomNavProps, MobileNavTab, ThemeToggleButton, ThemeToggleButtonProps } from './components/navigation/index.cjs';
-export { A as AppSidebar, a as AppSidebarBrand, b as AppSidebarGroup, c as AppSidebarItem, d as AppSidebarLabels, e as AppSidebarLinkComponent, f as AppSidebarMenuButton, g as AppSidebarMenuButtonProps, h as AppSidebarProps, i as AppSidebarUser } from './app-sidebar-CUjWcUEy.cjs';
-export { T as TenantLogo, a as TenantLogoProps, b as TenantLogoSize } from './tenant-logo-BFSFhyGf.cjs';
+export { A as AppSidebar, a as AppSidebarBrand, b as AppSidebarGroup, c as AppSidebarItem, d as AppSidebarLabels, e as AppSidebarLinkComponent, f as AppSidebarMenuButton, g as AppSidebarMenuButtonProps, h as AppSidebarProps, i as AppSidebarUser } from './app-sidebar-lUM2d1LE.cjs';
+export { T as TenantLogo, a as TenantLogoProps, b as TenantLogoSize } from './tenant-logo-BKl0CD8r.cjs';
 import 'react';
 import './debounce-BEP6JASM.cjs';
 

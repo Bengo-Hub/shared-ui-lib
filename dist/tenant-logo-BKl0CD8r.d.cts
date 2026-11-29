@@ -1,10 +1,10 @@
 import * as react_jsx_runtime from 'react/jsx-runtime';
 
 /**
- * Logo slots, each a fixed height (the hadia-ui standard: `<img class="w-auto h-10">` in the
- * sidebar header, `h-8` in the top bar). Width follows the image up to `maxWidth`, so a wide
- * wordmark never overflows and a tall mark never shrinks to nothing.
- *  - "sidebar": 40px high (AppSidebar header)
+ * Logo slots, each a fixed height. Width follows the image up to `maxWidth`, so a wide wordmark
+ * never overflows and a tall mark never shrinks to nothing.
+ *  - "sidebar": 48px high (AppSidebar header, logo only: the app's top nav already names it;
+ *    owner, 29 November 2026)
  *  - "topnav":  32px high (app top bars and headers)
  *  - "mark":    32px square (collapsed rail, avatars, tight spots)
  */
@@ -25,8 +25,8 @@ interface TenantLogoProps {
     showName?: 'auto' | boolean;
     /** Small pill after the name/logo, e.g. "Staff". */
     badge?: string;
-    /** Width cap in px for the image (default 180). */
-    maxWidth?: number;
+    /** Width cap for the image: px, or a CSS length such as "100%" to fill the slot (default 180px). */
+    maxWidth?: number | string;
     /** Eager-load the image (above-the-fold headers). */
     priority?: boolean;
     className?: string;

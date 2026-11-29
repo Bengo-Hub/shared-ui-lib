@@ -135,12 +135,12 @@ function brandInitials(name) {
   return (words[0][0] + words[1][0]).toUpperCase();
 }
 var HEIGHT = {
-  sidebar: "h-10",
+  sidebar: "h-12",
   topnav: "h-8",
   mark: "h-8"
 };
 var TILE = {
-  sidebar: "h-10 w-10 rounded-xl text-sm",
+  sidebar: "h-12 w-12 rounded-xl text-base",
   topnav: "h-8 w-8 rounded-lg text-xs",
   mark: "h-8 w-8 rounded-lg text-xs"
 };

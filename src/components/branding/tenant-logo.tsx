@@ -4,10 +4,10 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { brandInitials } from '../navigation/app-sidebar-model';
 
 /**
- * Logo slots, each a fixed height (the hadia-ui standard: `<img class="w-auto h-10">` in the
- * sidebar header, `h-8` in the top bar). Width follows the image up to `maxWidth`, so a wide
- * wordmark never overflows and a tall mark never shrinks to nothing.
- *  - "sidebar": 40px high (AppSidebar header)
+ * Logo slots, each a fixed height. Width follows the image up to `maxWidth`, so a wide wordmark
+ * never overflows and a tall mark never shrinks to nothing.
+ *  - "sidebar": 48px high (AppSidebar header, logo only: the app's top nav already names it;
+ *    owner, 29 November 2026)
  *  - "topnav":  32px high (app top bars and headers)
  *  - "mark":    32px square (collapsed rail, avatars, tight spots)
  */
@@ -29,8 +29,8 @@ export interface TenantLogoProps {
   showName?: 'auto' | boolean;
   /** Small pill after the name/logo, e.g. "Staff". */
   badge?: string;
-  /** Width cap in px for the image (default 180). */
-  maxWidth?: number;
+  /** Width cap for the image: px, or a CSS length such as "100%" to fill the slot (default 180px). */
+  maxWidth?: number | string;
   /** Eager-load the image (above-the-fold headers). */
   priority?: boolean;
   className?: string;
@@ -38,12 +38,12 @@ export interface TenantLogoProps {
 }
 
 const HEIGHT: Record<TenantLogoSize, string> = {
-  sidebar: 'h-10',
+  sidebar: 'h-12',
   topnav: 'h-8',
   mark: 'h-8',
 };
 const TILE: Record<TenantLogoSize, string> = {
-  sidebar: 'h-10 w-10 rounded-xl text-sm',
+  sidebar: 'h-12 w-12 rounded-xl text-base',
   topnav: 'h-8 w-8 rounded-lg text-xs',
   mark: 'h-8 w-8 rounded-lg text-xs',
 };

@@ -62,9 +62,8 @@ export interface AppSidebarBrand {
   /** Square mark for the collapsed rail when `logoUrl` is a wide wordmark. */
   iconUrl?: string | null;
   /**
-   * Whether the name shows beside the logo. Left out, TenantLogo decides from the image's shape
-   * (name beside a square mark, hidden next to a wide wordmark). "mark" forces the name on,
-   * "wordmark" forces it off.
+   * @deprecated The sidebar header shows the logo only since v0.1.161 (the top nav names the app),
+   * so this no longer changes anything. Kept so existing callers compile.
    */
   logoVariant?: 'mark' | 'wordmark';
   /** Small role pill after the name, e.g. "Staff" or "Admin". */
@@ -374,18 +373,21 @@ function BrandBlock({
   LinkComponent: AppSidebarLinkComponent;
   onNavigate: () => void;
 }) {
-  const showName = brand.logoVariant === 'wordmark' ? false : brand.logoVariant === 'mark' ? true : 'auto';
+  // Logo only, never the name (owner, 29 November 2026): the app's top nav already says
+  // "Hadia Treasury", and text beside the logo crowded it. A tenant without a logo gets its
+  // initials tile, with the name kept for screen readers.
   const content = (
     <>
-      {/* Full logo: 40px high, width auto up to the cap; the collapsed rail swaps in a 32px mark. */}
-      <span className={cx('flex min-w-0', rail && 'lg:hidden')}>
+      {/* Full logo: 48px high, as wide as the header allows; the collapsed rail swaps in a 32px mark. */}
+      <span className={cx('flex min-w-0 flex-1', rail && 'lg:hidden')}>
         <TenantLogo
           size="sidebar"
           name={brand.name}
           logoUrl={brand.logoUrl}
           darkLogoUrl={brand.darkLogoUrl}
-          showName={showName}
-          maxWidth={brand.badge ? 150 : 180}
+          showName={false}
+          maxWidth="100%"
+          className="w-full"
           priority
         />
       </span>
@@ -398,7 +400,7 @@ function BrandBlock({
     </>
   );
 
-  const wrapClass = cx('flex min-w-0 items-center gap-3 rounded-xl', rail && 'lg:justify-center');
+  const wrapClass = cx('flex min-w-0 flex-1 items-center gap-3 rounded-xl', rail && 'lg:justify-center');
   if (brand.href) {
     return (
       <LinkComponent href={brand.href} onClick={onNavigate} title={brand.name} aria-label={brand.name} className={cx(wrapClass, 'min-h-11', FOCUS_RING)}>

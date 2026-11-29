@@ -2,7 +2,7 @@ import { S as ServiceBrandingEntry } from '../../service-name-0V_rOWyS.cjs';
 export { s as serviceAppName, a as serviceBrandingEntry, b as serviceBrandingMap, c as serviceFullName, d as serviceShortName, t as tenantBrandWord } from '../../service-name-0V_rOWyS.cjs';
 import * as react_jsx_runtime from 'react/jsx-runtime';
 import { ReactNode } from 'react';
-import { h as AppSidebarProps, a as AppSidebarBrand } from '../../app-sidebar-CUjWcUEy.cjs';
+import { h as AppSidebarProps, a as AppSidebarBrand } from '../../app-sidebar-lUM2d1LE.cjs';
 
 /**
  * Dependency-free tenant-brand cache backed by native IndexedDB.
