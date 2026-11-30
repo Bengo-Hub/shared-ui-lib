@@ -1,9 +1,14 @@
 'use client';
 
+import Highlight from '@tiptap/extension-highlight';
 import Link from '@tiptap/extension-link';
 import Mention from '@tiptap/extension-mention';
+import TextAlign from '@tiptap/extension-text-align';
+import { Color, FontSize, TextStyle } from '@tiptap/extension-text-style';
+import { Placeholder } from '@tiptap/extensions';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
+import type { EditorView } from '@tiptap/pm/view';
 import type { SuggestionKeyDownProps, SuggestionProps } from '@tiptap/suggestion';
 import {
   Bold,
@@ -21,6 +26,8 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { createDataImage, type UploadedEditorImage } from './data-image';
+import { EmailToolbar } from './email-toolbar';
 import { filterMentions, type MentionOption } from './mentions';
 
 /**
@@ -55,6 +62,41 @@ export interface RichTextEditorProps {
    * data-type, data-id and data-label attributes on span.
    */
   mentions?: MentionOption[];
+  /**
+   * "default" keeps the compact toolbar every form uses. "email" turns on what a mail composer
+   * needs, Gmail style: text size, underline, colour, highlight, alignment, quote, remove
+   * formatting and a real placeholder. Defaults to "default".
+   */
+  variant?: 'default' | 'email';
+  /** Toolbar above (default) or below the text, as in Gmail's compose window. */
+  toolbarPosition?: 'top' | 'bottom';
+  /** Hide the toolbar (Gmail hides it behind a "Formatting options" button). Defaults to true. */
+  showToolbar?: boolean;
+  /**
+   * Turns on images: paste, drop and an "Insert image" button upload through this callback and
+   * insert the returned src. Without it images are not allowed in the document.
+   */
+  onUploadImage?: (file: File) => Promise<UploadedEditorImage>;
+  /** Extra data-* attributes kept on inserted images (for example data-cid). */
+  imageDataAttributes?: string[];
+  /** Called on Ctrl+Enter / Cmd+Enter (for example "send"). */
+  onSubmitShortcut?: () => void;
+  /** Minimum height of the editable area, as a CSS length. Defaults to 140px. */
+  minHeight?: string;
+  /** Focus the editor when it mounts. */
+  autoFocus?: boolean;
+  /** Receives the imperative handle (see RichTextEditorApi). */
+  apiRef?: { current: RichTextEditorApi | null };
+}
+
+/** Imperative handle for host buttons that live outside the toolbar (for example a compose
+ * footer's "Insert photo"). Set through the `apiRef` prop once the editor is ready. */
+export interface RichTextEditorApi {
+  /** Opens the image file picker (only when `onUploadImage` is set). */
+  pickImage: () => void;
+  focus: () => void;
+  /** Inserts HTML at the selection (for example a template or a signature). */
+  insertHtml: (html: string) => void;
 }
 
 /** The open suggestion list: the matches, the highlighted one and where to draw it. */
@@ -151,7 +193,25 @@ export function RichTextEditor({
   ariaLabelledBy,
   ariaDescribedBy,
   mentions,
+  variant = 'default',
+  toolbarPosition = 'top',
+  showToolbar = true,
+  onUploadImage,
+  imageDataAttributes,
+  onSubmitShortcut,
+  minHeight,
+  autoFocus,
+  apiRef,
 }: RichTextEditorProps) {
+  const email = variant === 'email';
+  // Tiptap builds its extensions and handlers once; callbacks are read through refs.
+  const uploadRef = useRef(onUploadImage);
+  uploadRef.current = onUploadImage;
+  const submitRef = useRef(onSubmitShortcut);
+  submitRef.current = onSubmitShortcut;
+  const [imagesOn] = useState(() => onUploadImage !== undefined);
+  const [imageAttrs] = useState(() => imageDataAttributes ?? []);
+  const fileRef = useRef<HTMLInputElement>(null);
   // Tiptap builds its extensions once, so the suggestion callbacks read the latest list and the
   // open state through refs.
   const boxRef = useRef<HTMLDivElement>(null);
@@ -162,9 +222,23 @@ export function RichTextEditor({
   suggestRef.current = suggest;
   const [mentionsOn] = useState(() => mentions !== undefined);
 
+  /** Uploads one image and inserts it at the selection. Upload errors are the host's to report. */
+  async function insertImage(view: EditorView, file: File) {
+    const upload = uploadRef.current;
+    if (!upload) return;
+    try {
+      const img = await upload(file);
+      const node = view.state.schema.nodes.image?.create({ src: img.src, alt: img.alt ?? file.name, ...(img.attrs ?? {}) });
+      if (node) view.dispatch(view.state.tr.replaceSelectionWith(node));
+    } catch {
+      // The host's onUploadImage shows its own error (for example a toast).
+    }
+  }
+
   const editor = useEditor({
     immediatelyRender: false,
     editable: !disabled,
+    autofocus: autoFocus ? 'end' : false,
     extensions: [
       StarterKit.configure({
         heading: { levels: [2, 3] },
@@ -178,6 +252,17 @@ export function RichTextEditor({
         protocols: ['http', 'https', 'mailto'],
         HTMLAttributes: { rel: 'noopener noreferrer nofollow', class: 'text-primary underline' },
       }),
+      ...(email
+        ? [
+            TextStyle,
+            Color,
+            FontSize,
+            Highlight.configure({ multicolor: true }),
+            TextAlign.configure({ types: ['heading', 'paragraph'] }),
+            ...(placeholder ? [Placeholder.configure({ placeholder })] : []),
+          ]
+        : []),
+      ...(imagesOn ? [createDataImage(imageAttrs).configure({ inline: true, allowBase64: false })] : []),
       ...(mentionsOn
         ? [
             Mention.configure({
@@ -234,12 +319,36 @@ export function RichTextEditor({
     ],
     content: value || '',
     editorProps: {
+      handleKeyDown: (_view, event) => {
+        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && submitRef.current) {
+          event.preventDefault();
+          submitRef.current();
+          return true;
+        }
+        return false;
+      },
+      handlePaste: (view, event) => {
+        const files = Array.from(event.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
+        if (!uploadRef.current || files.length === 0) return false;
+        event.preventDefault();
+        files.forEach((f) => void insertImage(view, f));
+        return true;
+      },
+      handleDrop: (view, event) => {
+        const files = Array.from((event as DragEvent).dataTransfer?.files ?? []).filter((f) => f.type.startsWith('image/'));
+        if (!uploadRef.current || files.length === 0) return false;
+        event.preventDefault();
+        files.forEach((f) => void insertImage(view, f));
+        return true;
+      },
       attributes: {
         class: cx(
-          'prose-editor min-h-[140px] w-full px-3 py-2 text-sm text-foreground focus:outline-none',
+          'prose-editor w-full px-3 py-2 text-sm text-foreground focus:outline-none',
+          !minHeight && 'min-h-[140px]',
           disabled && 'cursor-not-allowed opacity-60',
         ),
         ...(placeholder ? { 'data-placeholder': placeholder } : {}),
+        ...(minHeight ? { style: `min-height: ${minHeight}` } : {}),
         // The editable area is a textbox for assistive technology; name it from the props.
         role: 'textbox',
         'aria-multiline': 'true',
@@ -270,6 +379,18 @@ export function RichTextEditor({
     editor?.setEditable(!disabled);
   }, [disabled, editor]);
 
+  useEffect(() => {
+    if (!apiRef || !editor) return;
+    apiRef.current = {
+      pickImage: () => fileRef.current?.click(),
+      focus: () => editor.commands.focus(),
+      insertHtml: (html: string) => editor.chain().focus().insertContent(html).run(),
+    };
+    return () => {
+      apiRef.current = null;
+    };
+  }, [apiRef, editor]);
+
   if (!editor) {
     return (
       <div className={cx('rounded-lg border border-input bg-background', className)}>
@@ -285,12 +406,30 @@ export function RichTextEditor({
       className={cx(
         // overflow stays visible while the mention list is open so the list is not clipped.
         'relative rounded-lg border border-input bg-background shadow-sm focus-within:ring-1 focus-within:ring-ring',
-        suggest ? 'overflow-visible' : 'overflow-hidden',
+        // Mention list and the email toolbar's menus must not be clipped.
+        suggest || email ? 'overflow-visible' : 'overflow-hidden',
         className,
       )}
     >
-      <Toolbar editor={editor} />
+      {showToolbar && toolbarPosition === 'top' && (email ? <EmailToolbar editor={editor} position="top" onPickImage={imagesOn ? () => fileRef.current?.click() : undefined} /> : <Toolbar editor={editor} />)}
       <EditorContent editor={editor} />
+      {showToolbar &&
+        toolbarPosition === 'bottom' &&
+        (email ? <EmailToolbar editor={editor} position="bottom" onPickImage={imagesOn ? () => fileRef.current?.click() : undefined} /> : <Toolbar editor={editor} />)}
+      {imagesOn && (
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? []);
+            e.target.value = '';
+            files.forEach((f) => void insertImage(editor.view, f));
+          }}
+        />
+      )}
       {suggest && (
         <ul
           role="listbox"

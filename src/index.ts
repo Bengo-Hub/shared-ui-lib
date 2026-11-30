@@ -134,6 +134,8 @@ export {
   RichTextEditor,
   RichText,
   type RichTextEditorProps,
+  type RichTextEditorApi,
+  type UploadedEditorImage,
 } from './components/rich-text-editor';
 export {
   DataTable,

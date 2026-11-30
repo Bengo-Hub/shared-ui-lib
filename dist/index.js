@@ -1,11 +1,16 @@
 import { useState, useRef, useMemo, useCallback, useEffect, useId, useLayoutEffect, useSyncExternalStore } from 'react';
 import { jsxs, jsx, Fragment } from 'react/jsx-runtime';
 import { createPortal } from 'react-dom';
-import { WifiOff, RefreshCw, CheckCircle2, X, ChevronsUpDown, Search, Loader2, Plus, Check, Columns3, Minus, ArrowUp, ArrowDown, ArrowUpDown, Filter, ChevronLeft, ChevronRight, FileDown, Printer, Cookie, Bold, Italic, Strikethrough, Heading2, Heading3, List, ListOrdered, Link2, Link2Off, Undo2, Redo2, AlertTriangle, Inbox, ChevronDown } from 'lucide-react';
+import { WifiOff, RefreshCw, CheckCircle2, X, ChevronsUpDown, Search, Loader2, Plus, Check, Columns3, Minus, ArrowUp, ArrowDown, ArrowUpDown, Filter, ChevronLeft, ChevronRight, FileDown, Printer, Cookie, Undo2, Redo2, Type, Bold, Italic, Underline, Baseline, Highlighter, AlignLeft, AlignCenter, AlignRight, ListOrdered, List, Quote, Strikethrough, Link2, ImagePlus, RemoveFormatting, Heading2, Heading3, Link2Off, AlertTriangle, Inbox, ChevronDown } from 'lucide-react';
+import Highlight from '@tiptap/extension-highlight';
 import Link from '@tiptap/extension-link';
 import Mention from '@tiptap/extension-mention';
+import TextAlign from '@tiptap/extension-text-align';
+import { TextStyle, Color, FontSize } from '@tiptap/extension-text-style';
+import { Placeholder } from '@tiptap/extensions';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
+import Image from '@tiptap/extension-image';
 
 // src/components/auth/sso-login-modal.tsx
 function SSOLoginModal({
@@ -3085,6 +3090,228 @@ function serviceFullName(tenantName, service, fallback, custom) {
   const business = clean(tenantName) || clean(fallback);
   return business ? `${business} ${service}` : service;
 }
+function createDataImage(names) {
+  return Image.extend({
+    addAttributes() {
+      const base = this.parent?.() ?? {};
+      const extra = Object.fromEntries(
+        names.map((name) => [
+          name,
+          {
+            default: null,
+            parseHTML: (el) => el.getAttribute(name),
+            renderHTML: (attrs) => attrs[name] ? { [name]: attrs[name] } : {}
+          }
+        ])
+      );
+      return { ...base, ...extra };
+    }
+  });
+}
+function cx3(...classes) {
+  return classes.filter(Boolean).join(" ");
+}
+var EMAIL_FONT_SIZES = [
+  { label: "Small", value: "12px" },
+  { label: "Normal", value: null },
+  { label: "Large", value: "18px" },
+  { label: "Huge", value: "28px" }
+];
+var EMAIL_COLORS = [
+  "#000000",
+  "#434343",
+  "#666666",
+  "#999999",
+  "#c00000",
+  "#e69138",
+  "#bf9000",
+  "#38761d",
+  "#134f5c",
+  "#0b5394",
+  "#351c75",
+  "#741b47",
+  "#ff0000",
+  "#ff9900",
+  "#ffff00",
+  "#00ff00"
+];
+function Btn({
+  icon: Icon,
+  label,
+  active,
+  disabled,
+  onClick
+}) {
+  return /* @__PURE__ */ jsx(
+    "button",
+    {
+      type: "button",
+      title: label,
+      "aria-label": label,
+      "aria-pressed": active,
+      disabled,
+      onMouseDown: (e) => e.preventDefault(),
+      onClick,
+      className: cx3(
+        "inline-flex size-8 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-40",
+        active && "bg-accent text-foreground"
+      ),
+      children: /* @__PURE__ */ jsx(Icon, { className: "size-4", "aria-hidden": true })
+    }
+  );
+}
+function Menu({
+  icon,
+  label,
+  up,
+  children
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e) => {
+      if (!ref.current?.contains(e.target)) setOpen(false);
+    };
+    const onKey = (e) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  return /* @__PURE__ */ jsxs("div", { ref, className: "relative", children: [
+    /* @__PURE__ */ jsx(Btn, { icon, label, active: open, onClick: () => setOpen((v) => !v) }),
+    open && /* @__PURE__ */ jsx(
+      "div",
+      {
+        role: "menu",
+        className: cx3(
+          "absolute left-0 z-50 min-w-36 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md",
+          up ? "bottom-full mb-1" : "top-full mt-1"
+        ),
+        children: children(() => setOpen(false))
+      }
+    )
+  ] });
+}
+function Swatches({ onPick, clearLabel, onClear }) {
+  return /* @__PURE__ */ jsxs("div", { className: "w-44 p-1", children: [
+    /* @__PURE__ */ jsx("div", { className: "grid grid-cols-8 gap-1", children: EMAIL_COLORS.map((c) => /* @__PURE__ */ jsx(
+      "button",
+      {
+        type: "button",
+        title: c,
+        "aria-label": c,
+        onMouseDown: (e) => e.preventDefault(),
+        onClick: () => onPick(c),
+        className: "size-4 rounded-sm border border-border",
+        style: { background: c }
+      },
+      c
+    )) }),
+    /* @__PURE__ */ jsx(
+      "button",
+      {
+        type: "button",
+        onMouseDown: (e) => e.preventDefault(),
+        onClick: onClear,
+        className: "mt-2 w-full rounded px-2 py-1 text-left text-xs hover:bg-accent",
+        children: clearLabel
+      }
+    )
+  ] });
+}
+var sep = /* @__PURE__ */ jsx("span", { className: "mx-0.5 h-5 w-px bg-border", "aria-hidden": true });
+function EmailToolbar({ editor, position, onPickImage }) {
+  const up = position === "bottom";
+  const setLink = useCallback(() => {
+    const prev = editor.getAttributes("link").href;
+    const url = window.prompt("Link URL", prev ?? "https://");
+    if (url === null) return;
+    if (url === "") {
+      editor.chain().focus().extendMarkRange("link").unsetLink().run();
+      return;
+    }
+    editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
+  }, [editor]);
+  const chain = () => editor.chain().focus();
+  return /* @__PURE__ */ jsxs(
+    "div",
+    {
+      role: "toolbar",
+      "aria-label": "Formatting",
+      className: cx3("flex flex-wrap items-center gap-0.5 bg-muted/30 p-1", up ? "border-t border-border" : "border-b border-border"),
+      children: [
+        /* @__PURE__ */ jsx(Btn, { icon: Undo2, label: "Undo (Ctrl+Z)", disabled: !editor.can().undo(), onClick: () => chain().undo().run() }),
+        /* @__PURE__ */ jsx(Btn, { icon: Redo2, label: "Redo (Ctrl+Y)", disabled: !editor.can().redo(), onClick: () => chain().redo().run() }),
+        sep,
+        /* @__PURE__ */ jsx(Menu, { icon: Type, label: "Text size", up, children: (close) => EMAIL_FONT_SIZES.map((s) => /* @__PURE__ */ jsx(
+          "button",
+          {
+            type: "button",
+            onMouseDown: (e) => e.preventDefault(),
+            onClick: () => {
+              if (s.value) chain().setFontSize(s.value).run();
+              else chain().unsetFontSize().run();
+              close();
+            },
+            className: "block w-full rounded px-2 py-1 text-left hover:bg-accent",
+            style: { fontSize: s.value ?? void 0 },
+            children: s.label
+          },
+          s.label
+        )) }),
+        sep,
+        /* @__PURE__ */ jsx(Btn, { icon: Bold, label: "Bold (Ctrl+B)", active: editor.isActive("bold"), onClick: () => chain().toggleBold().run() }),
+        /* @__PURE__ */ jsx(Btn, { icon: Italic, label: "Italic (Ctrl+I)", active: editor.isActive("italic"), onClick: () => chain().toggleItalic().run() }),
+        /* @__PURE__ */ jsx(Btn, { icon: Underline, label: "Underline (Ctrl+U)", active: editor.isActive("underline"), onClick: () => chain().toggleUnderline().run() }),
+        /* @__PURE__ */ jsx(Menu, { icon: Baseline, label: "Text colour", up, children: (close) => /* @__PURE__ */ jsx(
+          Swatches,
+          {
+            clearLabel: "Default colour",
+            onPick: (c) => {
+              chain().setColor(c).run();
+              close();
+            },
+            onClear: () => {
+              chain().unsetColor().run();
+              close();
+            }
+          }
+        ) }),
+        /* @__PURE__ */ jsx(Menu, { icon: Highlighter, label: "Highlight", up, children: (close) => /* @__PURE__ */ jsx(
+          Swatches,
+          {
+            clearLabel: "No highlight",
+            onPick: (c) => {
+              chain().setHighlight({ color: c }).run();
+              close();
+            },
+            onClear: () => {
+              chain().unsetHighlight().run();
+              close();
+            }
+          }
+        ) }),
+        sep,
+        /* @__PURE__ */ jsx(Btn, { icon: AlignLeft, label: "Align left", active: editor.isActive({ textAlign: "left" }), onClick: () => chain().setTextAlign("left").run() }),
+        /* @__PURE__ */ jsx(Btn, { icon: AlignCenter, label: "Align centre", active: editor.isActive({ textAlign: "center" }), onClick: () => chain().setTextAlign("center").run() }),
+        /* @__PURE__ */ jsx(Btn, { icon: AlignRight, label: "Align right", active: editor.isActive({ textAlign: "right" }), onClick: () => chain().setTextAlign("right").run() }),
+        sep,
+        /* @__PURE__ */ jsx(Btn, { icon: ListOrdered, label: "Numbered list", active: editor.isActive("orderedList"), onClick: () => chain().toggleOrderedList().run() }),
+        /* @__PURE__ */ jsx(Btn, { icon: List, label: "Bulleted list", active: editor.isActive("bulletList"), onClick: () => chain().toggleBulletList().run() }),
+        /* @__PURE__ */ jsx(Btn, { icon: Quote, label: "Quote", active: editor.isActive("blockquote"), onClick: () => chain().toggleBlockquote().run() }),
+        /* @__PURE__ */ jsx(Btn, { icon: Strikethrough, label: "Strikethrough", active: editor.isActive("strike"), onClick: () => chain().toggleStrike().run() }),
+        sep,
+        /* @__PURE__ */ jsx(Btn, { icon: Link2, label: "Insert link (Ctrl+K)", active: editor.isActive("link"), onClick: setLink }),
+        onPickImage && /* @__PURE__ */ jsx(Btn, { icon: ImagePlus, label: "Insert image", onClick: onPickImage }),
+        /* @__PURE__ */ jsx(Btn, { icon: RemoveFormatting, label: "Remove formatting", onClick: () => chain().unsetAllMarks().clearNodes().run() })
+      ]
+    }
+  );
+}
 
 // src/components/rich-text-editor/mentions.ts
 var MENTION_LIMIT = 8;
@@ -3104,7 +3331,7 @@ function filterMentions(options, query, limit = MENTION_LIMIT) {
   }
   return [...starts, ...contains].slice(0, limit);
 }
-function cx3(...classes) {
+function cx4(...classes) {
   return classes.filter(Boolean).join(" ");
 }
 function ToolbarButton({
@@ -3124,7 +3351,7 @@ function ToolbarButton({
       disabled,
       onMouseDown: (e) => e.preventDefault(),
       onClick,
-      className: cx3(
+      className: cx4(
         "inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-40",
         active && "bg-primary/10 text-primary"
       ),
@@ -3171,8 +3398,25 @@ function RichTextEditor({
   ariaLabel,
   ariaLabelledBy,
   ariaDescribedBy,
-  mentions
+  mentions,
+  variant = "default",
+  toolbarPosition = "top",
+  showToolbar = true,
+  onUploadImage,
+  imageDataAttributes,
+  onSubmitShortcut,
+  minHeight,
+  autoFocus,
+  apiRef
 }) {
+  const email = variant === "email";
+  const uploadRef = useRef(onUploadImage);
+  uploadRef.current = onUploadImage;
+  const submitRef = useRef(onSubmitShortcut);
+  submitRef.current = onSubmitShortcut;
+  const [imagesOn] = useState(() => onUploadImage !== void 0);
+  const [imageAttrs] = useState(() => imageDataAttributes ?? []);
+  const fileRef = useRef(null);
   const boxRef = useRef(null);
   const mentionsRef = useRef(mentions ?? []);
   mentionsRef.current = mentions ?? [];
@@ -3180,9 +3424,20 @@ function RichTextEditor({
   const suggestRef = useRef(null);
   suggestRef.current = suggest;
   const [mentionsOn] = useState(() => mentions !== void 0);
+  async function insertImage(view, file) {
+    const upload = uploadRef.current;
+    if (!upload) return;
+    try {
+      const img = await upload(file);
+      const node = view.state.schema.nodes.image?.create({ src: img.src, alt: img.alt ?? file.name, ...img.attrs ?? {} });
+      if (node) view.dispatch(view.state.tr.replaceSelectionWith(node));
+    } catch {
+    }
+  }
   const editor = useEditor({
     immediatelyRender: false,
     editable: !disabled,
+    autofocus: autoFocus ? "end" : false,
     extensions: [
       StarterKit.configure({
         heading: { levels: [2, 3] },
@@ -3196,6 +3451,15 @@ function RichTextEditor({
         protocols: ["http", "https", "mailto"],
         HTMLAttributes: { rel: "noopener noreferrer nofollow", class: "text-primary underline" }
       }),
+      ...email ? [
+        TextStyle,
+        Color,
+        FontSize,
+        Highlight.configure({ multicolor: true }),
+        TextAlign.configure({ types: ["heading", "paragraph"] }),
+        ...placeholder ? [Placeholder.configure({ placeholder })] : []
+      ] : [],
+      ...imagesOn ? [createDataImage(imageAttrs).configure({ inline: true, allowBase64: false })] : [],
       ...mentionsOn ? [
         Mention.configure({
           HTMLAttributes: { class: "rounded bg-primary/10 px-1 font-medium text-primary" },
@@ -3250,12 +3514,36 @@ function RichTextEditor({
     ],
     content: value || "",
     editorProps: {
+      handleKeyDown: (_view, event) => {
+        if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && submitRef.current) {
+          event.preventDefault();
+          submitRef.current();
+          return true;
+        }
+        return false;
+      },
+      handlePaste: (view, event) => {
+        const files = Array.from(event.clipboardData?.files ?? []).filter((f) => f.type.startsWith("image/"));
+        if (!uploadRef.current || files.length === 0) return false;
+        event.preventDefault();
+        files.forEach((f) => void insertImage(view, f));
+        return true;
+      },
+      handleDrop: (view, event) => {
+        const files = Array.from(event.dataTransfer?.files ?? []).filter((f) => f.type.startsWith("image/"));
+        if (!uploadRef.current || files.length === 0) return false;
+        event.preventDefault();
+        files.forEach((f) => void insertImage(view, f));
+        return true;
+      },
       attributes: {
-        class: cx3(
-          "prose-editor min-h-[140px] w-full px-3 py-2 text-sm text-foreground focus:outline-none",
+        class: cx4(
+          "prose-editor w-full px-3 py-2 text-sm text-foreground focus:outline-none",
+          !minHeight && "min-h-[140px]",
           disabled && "cursor-not-allowed opacity-60"
         ),
         ...placeholder ? { "data-placeholder": placeholder } : {},
+        ...minHeight ? { style: `min-height: ${minHeight}` } : {},
         // The editable area is a textbox for assistive technology; name it from the props.
         role: "textbox",
         "aria-multiline": "true",
@@ -3281,23 +3569,51 @@ function RichTextEditor({
   useEffect(() => {
     editor?.setEditable(!disabled);
   }, [disabled, editor]);
+  useEffect(() => {
+    if (!apiRef || !editor) return;
+    apiRef.current = {
+      pickImage: () => fileRef.current?.click(),
+      focus: () => editor.commands.focus(),
+      insertHtml: (html) => editor.chain().focus().insertContent(html).run()
+    };
+    return () => {
+      apiRef.current = null;
+    };
+  }, [apiRef, editor]);
   if (!editor) {
-    return /* @__PURE__ */ jsx("div", { className: cx3("rounded-lg border border-input bg-background", className), children: /* @__PURE__ */ jsx("div", { className: "h-[180px] animate-pulse rounded-lg bg-muted/40" }) });
+    return /* @__PURE__ */ jsx("div", { className: cx4("rounded-lg border border-input bg-background", className), children: /* @__PURE__ */ jsx("div", { className: "h-[180px] animate-pulse rounded-lg bg-muted/40" }) });
   }
   return /* @__PURE__ */ jsxs(
     "div",
     {
       id,
       ref: boxRef,
-      className: cx3(
+      className: cx4(
         // overflow stays visible while the mention list is open so the list is not clipped.
         "relative rounded-lg border border-input bg-background shadow-sm focus-within:ring-1 focus-within:ring-ring",
-        suggest ? "overflow-visible" : "overflow-hidden",
+        // Mention list and the email toolbar's menus must not be clipped.
+        suggest || email ? "overflow-visible" : "overflow-hidden",
         className
       ),
       children: [
-        /* @__PURE__ */ jsx(Toolbar, { editor }),
+        showToolbar && toolbarPosition === "top" && (email ? /* @__PURE__ */ jsx(EmailToolbar, { editor, position: "top", onPickImage: imagesOn ? () => fileRef.current?.click() : void 0 }) : /* @__PURE__ */ jsx(Toolbar, { editor })),
         /* @__PURE__ */ jsx(EditorContent, { editor }),
+        showToolbar && toolbarPosition === "bottom" && (email ? /* @__PURE__ */ jsx(EmailToolbar, { editor, position: "bottom", onPickImage: imagesOn ? () => fileRef.current?.click() : void 0 }) : /* @__PURE__ */ jsx(Toolbar, { editor })),
+        imagesOn && /* @__PURE__ */ jsx(
+          "input",
+          {
+            ref: fileRef,
+            type: "file",
+            accept: "image/*",
+            multiple: true,
+            hidden: true,
+            onChange: (e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              files.forEach((f) => void insertImage(editor.view, f));
+            }
+          }
+        ),
         suggest && /* @__PURE__ */ jsx(
           "ul",
           {
@@ -3311,7 +3627,7 @@ function RichTextEditor({
                 type: "button",
                 onMouseDown: (e) => e.preventDefault(),
                 onClick: () => suggest.command({ id: item.id, label: item.label }),
-                className: cx3(
+                className: cx4(
                   "flex w-full flex-col items-start rounded px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground",
                   i === suggest.index && "bg-accent text-accent-foreground"
                 ),
@@ -5052,7 +5368,7 @@ var DEFAULT_LABELS = {
 };
 var DefaultLink2 = ({ href, children, ...rest }) => /* @__PURE__ */ jsx("a", { href, ...rest, children });
 var FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card";
-function cx4(...parts) {
+function cx5(...parts) {
   return parts.filter(Boolean).join(" ");
 }
 function AppSidebar({
@@ -5124,7 +5440,7 @@ function AppSidebar({
         id: sidebarId,
         "aria-label": brand.name || labels.navigation,
         onKeyDown,
-        className: cx4(
+        className: cx5(
           "fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-border bg-card text-card-foreground",
           "transition-[transform,visibility,width] duration-300 ease-out motion-reduce:transition-none",
           "lg:sticky lg:top-0 lg:z-auto lg:h-dvh lg:max-w-none lg:translate-x-0 lg:visible",
@@ -5133,7 +5449,7 @@ function AppSidebar({
           className
         ),
         children: [
-          /* @__PURE__ */ jsxs("div", { className: cx4("flex h-[4.5rem] shrink-0 items-center gap-2 border-b border-border px-4", rail && "lg:justify-center lg:px-2"), children: [
+          /* @__PURE__ */ jsxs("div", { className: cx5("flex h-[4.5rem] shrink-0 items-center gap-2 border-b border-border px-4", rail && "lg:justify-center lg:px-2"), children: [
             /* @__PURE__ */ jsx(BrandBlock, { brand, rail, LinkComponent, onNavigate: closeDrawer }),
             /* @__PURE__ */ jsx(
               "button",
@@ -5142,12 +5458,12 @@ function AppSidebar({
                 type: "button",
                 onClick: closeDrawer,
                 "aria-label": labels.closeMenu,
-                className: cx4("ml-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-accent-foreground lg:hidden", FOCUS_RING),
+                className: cx5("ml-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-accent-foreground lg:hidden", FOCUS_RING),
                 children: /* @__PURE__ */ jsx(XIcon, { className: "h-5 w-5" })
               }
             )
           ] }),
-          headerExtra && /* @__PURE__ */ jsx("div", { className: cx4("shrink-0 border-b border-border px-3 py-3", rail && "lg:hidden"), children: headerExtra }),
+          headerExtra && /* @__PURE__ */ jsx("div", { className: cx5("shrink-0 border-b border-border px-3 py-3", rail && "lg:hidden"), children: headerExtra }),
           /* @__PURE__ */ jsx("nav", { "aria-label": labels.navigation, className: "min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 [scrollbar-width:thin]", children: loading ? /* @__PURE__ */ jsx("ul", { className: "grid gap-1", "aria-busy": "true", children: [0, 1, 2, 3, 4].map((i) => /* @__PURE__ */ jsx("li", { className: "h-11 animate-pulse rounded-xl bg-muted", "aria-hidden": "true" }, i)) }) : /* @__PURE__ */ jsx("div", { className: "grid gap-4", children: visible.map((group, index) => /* @__PURE__ */ jsx(
             GroupSection,
             {
@@ -5173,13 +5489,13 @@ function AppSidebar({
               "aria-controls": sidebarId,
               "aria-label": rail ? labels.expand : labels.collapse,
               title: rail ? labels.expand : labels.collapse,
-              className: cx4(
+              className: cx5(
                 "flex h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground",
                 rail && "justify-center px-0",
                 FOCUS_RING
               ),
               children: [
-                /* @__PURE__ */ jsx(ChevronsIcon, { className: cx4("h-4 w-4 shrink-0 transition-transform", rail && "rotate-180") }),
+                /* @__PURE__ */ jsx(ChevronsIcon, { className: cx5("h-4 w-4 shrink-0 transition-transform", rail && "rotate-180") }),
                 !rail && /* @__PURE__ */ jsx("span", { className: "truncate", children: labels.collapse })
               ]
             }
@@ -5207,7 +5523,7 @@ function BrandBlock({
   onNavigate
 }) {
   const content = /* @__PURE__ */ jsxs(Fragment, { children: [
-    /* @__PURE__ */ jsx("span", { className: cx4("flex min-w-0 flex-1", rail && "lg:hidden"), children: /* @__PURE__ */ jsx(
+    /* @__PURE__ */ jsx("span", { className: cx5("flex min-w-0 flex-1", rail && "lg:hidden"), children: /* @__PURE__ */ jsx(
       TenantLogo,
       {
         size: "sidebar",
@@ -5223,9 +5539,9 @@ function BrandBlock({
     rail && /* @__PURE__ */ jsx("span", { className: "hidden lg:inline-flex", children: /* @__PURE__ */ jsx(TenantLogo, { size: "mark", name: brand.name, logoUrl: brand.logoUrl, darkLogoUrl: brand.darkLogoUrl, iconUrl: brand.iconUrl }) }),
     brand.badge && /* @__PURE__ */ jsx(RoleBadge, { text: brand.badge, rail })
   ] });
-  const wrapClass = cx4("flex min-w-0 flex-1 items-center gap-3 rounded-xl", rail && "lg:justify-center");
+  const wrapClass = cx5("flex min-w-0 flex-1 items-center gap-3 rounded-xl", rail && "lg:justify-center");
   if (brand.href) {
-    return /* @__PURE__ */ jsx(LinkComponent, { href: brand.href, onClick: onNavigate, title: brand.name, "aria-label": brand.name, className: cx4(wrapClass, "min-h-11", FOCUS_RING), children: content });
+    return /* @__PURE__ */ jsx(LinkComponent, { href: brand.href, onClick: onNavigate, title: brand.name, "aria-label": brand.name, className: cx5(wrapClass, "min-h-11", FOCUS_RING), children: content });
   }
   return /* @__PURE__ */ jsx("div", { className: wrapClass, children: content });
 }
@@ -5233,7 +5549,7 @@ function RoleBadge({ text, rail }) {
   return /* @__PURE__ */ jsx(
     "span",
     {
-      className: cx4(
+      className: cx5(
         "shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-secondary-foreground",
         rail && "lg:hidden"
       ),
@@ -5267,7 +5583,7 @@ function GroupSection({ group, index, rail, idPrefix, activeOf, activeVariant, l
         onClick: toggle,
         "aria-expanded": open,
         "aria-controls": listId,
-        className: cx4(
+        className: cx5(
           "mb-1 flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground hover:text-foreground",
           rail && "lg:hidden",
           FOCUS_RING
@@ -5275,14 +5591,14 @@ function GroupSection({ group, index, rail, idPrefix, activeOf, activeVariant, l
         children: [
           /* @__PURE__ */ jsx("span", { className: "min-w-0 flex-1 truncate", children: group.label }),
           foldedBadge > 0 && /* @__PURE__ */ jsx(CountChip, { text: sidebarBadgeText(foldedBadge), onSolid: false }),
-          /* @__PURE__ */ jsx(ChevronDownIcon, { className: cx4("h-3.5 w-3.5 shrink-0 transition-transform duration-200", open && "rotate-180") })
+          /* @__PURE__ */ jsx(ChevronDownIcon, { className: cx5("h-3.5 w-3.5 shrink-0 transition-transform duration-200", open && "rotate-180") })
         ]
       }
     ) : /* @__PURE__ */ jsx(
       "p",
       {
         id: headingId,
-        className: cx4("mb-1 flex min-h-8 items-center px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground", rail && "lg:hidden"),
+        className: cx5("mb-1 flex min-h-8 items-center px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground", rail && "lg:hidden"),
         children: group.label
       }
     )),
@@ -5292,7 +5608,7 @@ function GroupSection({ group, index, rail, idPrefix, activeOf, activeVariant, l
       {
         id: listId,
         "aria-labelledby": group.label ? headingId : void 0,
-        className: cx4("grid gap-1", !shown && (rail ? "hidden lg:grid" : "hidden")),
+        className: cx5("grid gap-1", !shown && (rail ? "hidden lg:grid" : "hidden")),
         children: group.items.map((item) => /* @__PURE__ */ jsx(
           SidebarItem,
           {
@@ -5325,18 +5641,18 @@ function SidebarItem({
   const solid = active && activeVariant === "solid";
   const badge = sidebarBadgeText(item.badge);
   const title = item.title ?? item.label;
-  const base = cx4(
+  const base = cx5(
     "relative flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors",
     rail && "lg:justify-center lg:px-0",
     FOCUS_RING
   );
   const inner = /* @__PURE__ */ jsxs(Fragment, { children: [
     Icon ? /* @__PURE__ */ jsx(Icon, { className: "h-[1.125rem] w-[1.125rem] shrink-0" }) : /* @__PURE__ */ jsx(DotIcon, { className: "h-[1.125rem] w-[1.125rem] shrink-0 opacity-60" }),
-    /* @__PURE__ */ jsx("span", { className: cx4("min-w-0 flex-1 truncate", rail && "lg:sr-only"), children: item.label }),
+    /* @__PURE__ */ jsx("span", { className: cx5("min-w-0 flex-1 truncate", rail && "lg:sr-only"), children: item.label }),
     item.soon && /* @__PURE__ */ jsx(
       "span",
       {
-        className: cx4(
+        className: cx5(
           "shrink-0 rounded-full border border-border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground",
           rail && "lg:hidden"
         ),
@@ -5344,15 +5660,15 @@ function SidebarItem({
       }
     ),
     !item.soon && badge && /* @__PURE__ */ jsxs(Fragment, { children: [
-      /* @__PURE__ */ jsx("span", { className: cx4("shrink-0", rail && "lg:hidden"), children: /* @__PURE__ */ jsx(CountChip, { text: badge, onSolid: solid }) }),
+      /* @__PURE__ */ jsx("span", { className: cx5("shrink-0", rail && "lg:hidden"), children: /* @__PURE__ */ jsx(CountChip, { text: badge, onSolid: solid }) }),
       rail && /* @__PURE__ */ jsx("span", { className: "absolute right-2 top-2 hidden h-2 w-2 rounded-full bg-primary ring-2 ring-card lg:block", "aria-hidden": "true" })
     ] })
   ] });
   let node;
   if (item.soon) {
-    node = /* @__PURE__ */ jsx("span", { "aria-disabled": "true", title: `${title} (${labels.soon})`, className: cx4(base, "cursor-not-allowed font-medium text-muted-foreground/60"), children: inner });
+    node = /* @__PURE__ */ jsx("span", { "aria-disabled": "true", title: `${title} (${labels.soon})`, className: cx5(base, "cursor-not-allowed font-medium text-muted-foreground/60"), children: inner });
   } else {
-    const className = cx4(
+    const className = cx5(
       base,
       active ? solid ? "bg-primary font-semibold text-primary-foreground shadow-sm" : "bg-primary/10 font-semibold text-primary" : "font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground"
     );
@@ -5365,7 +5681,7 @@ function CountChip({ text, onSolid }) {
   return /* @__PURE__ */ jsx(
     "span",
     {
-      className: cx4(
+      className: cx5(
         "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums",
         onSolid ? "bg-primary-foreground/20 text-primary-foreground" : "bg-primary/15 text-primary"
       ),
@@ -5387,18 +5703,18 @@ function AccountCard({
   const hasUser = !!primary;
   const showTheme = theme !== false;
   if (!hasUser && !showTheme && !onSignOut && !footerExtra) return null;
-  return /* @__PURE__ */ jsxs("div", { className: cx4("shrink-0 border-t border-border p-3", rail && "lg:px-2"), children: [
-    footerExtra && /* @__PURE__ */ jsx("div", { className: cx4("mb-3", rail && "lg:hidden"), children: footerExtra }),
-    /* @__PURE__ */ jsxs("div", { className: cx4("rounded-2xl border border-border bg-background/60 p-3 shadow-sm", rail && "lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"), children: [
-      hasUser && /* @__PURE__ */ jsxs("div", { className: cx4("flex items-center gap-3 px-1 pb-3", rail && "lg:justify-center lg:px-0"), title: user?.email || primary, children: [
+  return /* @__PURE__ */ jsxs("div", { className: cx5("shrink-0 border-t border-border p-3", rail && "lg:px-2"), children: [
+    footerExtra && /* @__PURE__ */ jsx("div", { className: cx5("mb-3", rail && "lg:hidden"), children: footerExtra }),
+    /* @__PURE__ */ jsxs("div", { className: cx5("rounded-2xl border border-border bg-background/60 p-3 shadow-sm", rail && "lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"), children: [
+      hasUser && /* @__PURE__ */ jsxs("div", { className: cx5("flex items-center gap-3 px-1 pb-3", rail && "lg:justify-center lg:px-0"), title: user?.email || primary, children: [
         user?.avatarUrl && !avatarFailed ? /* @__PURE__ */ jsx("img", { src: user.avatarUrl, alt: "", onError: () => setAvatarFailed(true), className: "h-9 w-9 shrink-0 rounded-full object-cover" }) : /* @__PURE__ */ jsx("span", { "aria-hidden": "true", className: "grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold text-primary", children: sidebarUserInitial(user) }),
-        /* @__PURE__ */ jsxs("span", { className: cx4("min-w-0", rail && "lg:sr-only"), children: [
+        /* @__PURE__ */ jsxs("span", { className: cx5("min-w-0", rail && "lg:sr-only"), children: [
           /* @__PURE__ */ jsx("span", { className: "block text-xs text-muted-foreground", children: labels.signedInAs }),
           /* @__PURE__ */ jsx("span", { className: "block truncate text-sm font-medium text-foreground", children: primary }),
           user?.subtitle && /* @__PURE__ */ jsx("span", { className: "block truncate text-xs text-muted-foreground", children: user.subtitle })
         ] })
       ] }),
-      (showTheme || onSignOut) && /* @__PURE__ */ jsxs("div", { className: cx4("flex gap-2", rail && "lg:flex-col lg:items-center"), children: [
+      (showTheme || onSignOut) && /* @__PURE__ */ jsxs("div", { className: cx5("flex gap-2", rail && "lg:flex-col lg:items-center"), children: [
         showTheme && /* @__PURE__ */ jsx(
           ThemeToggleButton,
           {
@@ -5414,14 +5730,14 @@ function AccountCard({
             type: "button",
             onClick: onSignOut,
             title: labels.signOut,
-            className: cx4(
+            className: cx5(
               "flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-muted px-3 text-sm font-medium text-foreground transition-colors hover:bg-destructive/10 hover:text-destructive",
               rail && "lg:w-11 lg:flex-none lg:px-0",
               FOCUS_RING
             ),
             children: [
               /* @__PURE__ */ jsx(LogOutIcon, { className: "h-4 w-4 shrink-0" }),
-              /* @__PURE__ */ jsx("span", { className: cx4(rail && "lg:sr-only"), children: labels.signOut })
+              /* @__PURE__ */ jsx("span", { className: cx5(rail && "lg:sr-only"), children: labels.signOut })
             ]
           }
         )
@@ -5438,7 +5754,7 @@ function AppSidebarMenuButton({ open, onOpenChange, controls, label = "Open menu
       "aria-expanded": open,
       "aria-controls": controls,
       "aria-label": label,
-      className: cx4("inline-flex h-11 w-11 items-center justify-center rounded-xl text-foreground hover:bg-accent lg:hidden", FOCUS_RING, className),
+      className: cx5("inline-flex h-11 w-11 items-center justify-center rounded-xl text-foreground hover:bg-accent lg:hidden", FOCUS_RING, className),
       children: /* @__PURE__ */ jsx(MenuIcon, { className: "h-5 w-5" })
     }
   );

@@ -1,6 +1,6 @@
 {
   "name": "@bengo-hub/shared-ui-lib",
-  "version": "0.1.161",
+  "version": "0.1.162",
   "description": "Shared UI components for the Codevertex/UzaPoint platform. Treasury payment modal, SSO login modal, logistics tracking modal â€” all iframe-embedded with postMessage real-time events.",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -157,12 +157,17 @@
     "README.md"
   ],
   "dependencies": {
-    "@tiptap/extension-link": "^3.27.1",
-    "@tiptap/extension-mention": "^3.30.2",
-    "@tiptap/pm": "^3.27.1",
-    "@tiptap/react": "^3.27.1",
-    "@tiptap/starter-kit": "^3.27.1",
-    "@tiptap/suggestion": "^3.30.2",
+    "@tiptap/extension-highlight": "3.35.1",
+    "@tiptap/extension-image": "3.35.1",
+    "@tiptap/extension-link": "^3.35.1",
+    "@tiptap/extension-mention": "^3.35.1",
+    "@tiptap/extension-text-align": "3.35.1",
+    "@tiptap/extension-text-style": "3.35.1",
+    "@tiptap/extensions": "3.35.1",
+    "@tiptap/pm": "^3.35.1",
+    "@tiptap/react": "^3.35.1",
+    "@tiptap/starter-kit": "^3.35.1",
+    "@tiptap/suggestion": "^3.35.1",
     "react-phone-number-input": "^3.4.17"
   },
   "scripts": {

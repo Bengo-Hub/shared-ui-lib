@@ -1,12 +1,239 @@
+import Highlight from '@tiptap/extension-highlight';
 import Link from '@tiptap/extension-link';
 import Mention from '@tiptap/extension-mention';
+import TextAlign from '@tiptap/extension-text-align';
+import { TextStyle, Color, FontSize } from '@tiptap/extension-text-style';
+import { Placeholder } from '@tiptap/extensions';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import { Bold, Italic, Strikethrough, Heading2, Heading3, List, ListOrdered, Link2, Link2Off, Undo2, Redo2 } from 'lucide-react';
-import { useRef, useState, useEffect, useCallback } from 'react';
-import { jsx, jsxs } from 'react/jsx-runtime';
+import { Undo2, Redo2, Type, Bold, Italic, Underline, Baseline, Highlighter, AlignLeft, AlignCenter, AlignRight, ListOrdered, List, Quote, Strikethrough, Link2, ImagePlus, RemoveFormatting, Heading2, Heading3, Link2Off } from 'lucide-react';
+import { useCallback, useRef, useState, useEffect } from 'react';
+import Image from '@tiptap/extension-image';
+import { jsxs, jsx } from 'react/jsx-runtime';
 
 // src/components/rich-text-editor/rich-text-editor.tsx
+function createDataImage(names) {
+  return Image.extend({
+    addAttributes() {
+      const base = this.parent?.() ?? {};
+      const extra = Object.fromEntries(
+        names.map((name) => [
+          name,
+          {
+            default: null,
+            parseHTML: (el) => el.getAttribute(name),
+            renderHTML: (attrs) => attrs[name] ? { [name]: attrs[name] } : {}
+          }
+        ])
+      );
+      return { ...base, ...extra };
+    }
+  });
+}
+function cx(...classes) {
+  return classes.filter(Boolean).join(" ");
+}
+var EMAIL_FONT_SIZES = [
+  { label: "Small", value: "12px" },
+  { label: "Normal", value: null },
+  { label: "Large", value: "18px" },
+  { label: "Huge", value: "28px" }
+];
+var EMAIL_COLORS = [
+  "#000000",
+  "#434343",
+  "#666666",
+  "#999999",
+  "#c00000",
+  "#e69138",
+  "#bf9000",
+  "#38761d",
+  "#134f5c",
+  "#0b5394",
+  "#351c75",
+  "#741b47",
+  "#ff0000",
+  "#ff9900",
+  "#ffff00",
+  "#00ff00"
+];
+function Btn({
+  icon: Icon,
+  label,
+  active,
+  disabled,
+  onClick
+}) {
+  return /* @__PURE__ */ jsx(
+    "button",
+    {
+      type: "button",
+      title: label,
+      "aria-label": label,
+      "aria-pressed": active,
+      disabled,
+      onMouseDown: (e) => e.preventDefault(),
+      onClick,
+      className: cx(
+        "inline-flex size-8 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-40",
+        active && "bg-accent text-foreground"
+      ),
+      children: /* @__PURE__ */ jsx(Icon, { className: "size-4", "aria-hidden": true })
+    }
+  );
+}
+function Menu({
+  icon,
+  label,
+  up,
+  children
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e) => {
+      if (!ref.current?.contains(e.target)) setOpen(false);
+    };
+    const onKey = (e) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  return /* @__PURE__ */ jsxs("div", { ref, className: "relative", children: [
+    /* @__PURE__ */ jsx(Btn, { icon, label, active: open, onClick: () => setOpen((v) => !v) }),
+    open && /* @__PURE__ */ jsx(
+      "div",
+      {
+        role: "menu",
+        className: cx(
+          "absolute left-0 z-50 min-w-36 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md",
+          up ? "bottom-full mb-1" : "top-full mt-1"
+        ),
+        children: children(() => setOpen(false))
+      }
+    )
+  ] });
+}
+function Swatches({ onPick, clearLabel, onClear }) {
+  return /* @__PURE__ */ jsxs("div", { className: "w-44 p-1", children: [
+    /* @__PURE__ */ jsx("div", { className: "grid grid-cols-8 gap-1", children: EMAIL_COLORS.map((c) => /* @__PURE__ */ jsx(
+      "button",
+      {
+        type: "button",
+        title: c,
+        "aria-label": c,
+        onMouseDown: (e) => e.preventDefault(),
+        onClick: () => onPick(c),
+        className: "size-4 rounded-sm border border-border",
+        style: { background: c }
+      },
+      c
+    )) }),
+    /* @__PURE__ */ jsx(
+      "button",
+      {
+        type: "button",
+        onMouseDown: (e) => e.preventDefault(),
+        onClick: onClear,
+        className: "mt-2 w-full rounded px-2 py-1 text-left text-xs hover:bg-accent",
+        children: clearLabel
+      }
+    )
+  ] });
+}
+var sep = /* @__PURE__ */ jsx("span", { className: "mx-0.5 h-5 w-px bg-border", "aria-hidden": true });
+function EmailToolbar({ editor, position, onPickImage }) {
+  const up = position === "bottom";
+  const setLink = useCallback(() => {
+    const prev = editor.getAttributes("link").href;
+    const url = window.prompt("Link URL", prev ?? "https://");
+    if (url === null) return;
+    if (url === "") {
+      editor.chain().focus().extendMarkRange("link").unsetLink().run();
+      return;
+    }
+    editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
+  }, [editor]);
+  const chain = () => editor.chain().focus();
+  return /* @__PURE__ */ jsxs(
+    "div",
+    {
+      role: "toolbar",
+      "aria-label": "Formatting",
+      className: cx("flex flex-wrap items-center gap-0.5 bg-muted/30 p-1", up ? "border-t border-border" : "border-b border-border"),
+      children: [
+        /* @__PURE__ */ jsx(Btn, { icon: Undo2, label: "Undo (Ctrl+Z)", disabled: !editor.can().undo(), onClick: () => chain().undo().run() }),
+        /* @__PURE__ */ jsx(Btn, { icon: Redo2, label: "Redo (Ctrl+Y)", disabled: !editor.can().redo(), onClick: () => chain().redo().run() }),
+        sep,
+        /* @__PURE__ */ jsx(Menu, { icon: Type, label: "Text size", up, children: (close) => EMAIL_FONT_SIZES.map((s) => /* @__PURE__ */ jsx(
+          "button",
+          {
+            type: "button",
+            onMouseDown: (e) => e.preventDefault(),
+            onClick: () => {
+              if (s.value) chain().setFontSize(s.value).run();
+              else chain().unsetFontSize().run();
+              close();
+            },
+            className: "block w-full rounded px-2 py-1 text-left hover:bg-accent",
+            style: { fontSize: s.value ?? void 0 },
+            children: s.label
+          },
+          s.label
+        )) }),
+        sep,
+        /* @__PURE__ */ jsx(Btn, { icon: Bold, label: "Bold (Ctrl+B)", active: editor.isActive("bold"), onClick: () => chain().toggleBold().run() }),
+        /* @__PURE__ */ jsx(Btn, { icon: Italic, label: "Italic (Ctrl+I)", active: editor.isActive("italic"), onClick: () => chain().toggleItalic().run() }),
+        /* @__PURE__ */ jsx(Btn, { icon: Underline, label: "Underline (Ctrl+U)", active: editor.isActive("underline"), onClick: () => chain().toggleUnderline().run() }),
+        /* @__PURE__ */ jsx(Menu, { icon: Baseline, label: "Text colour", up, children: (close) => /* @__PURE__ */ jsx(
+          Swatches,
+          {
+            clearLabel: "Default colour",
+            onPick: (c) => {
+              chain().setColor(c).run();
+              close();
+            },
+            onClear: () => {
+              chain().unsetColor().run();
+              close();
+            }
+          }
+        ) }),
+        /* @__PURE__ */ jsx(Menu, { icon: Highlighter, label: "Highlight", up, children: (close) => /* @__PURE__ */ jsx(
+          Swatches,
+          {
+            clearLabel: "No highlight",
+            onPick: (c) => {
+              chain().setHighlight({ color: c }).run();
+              close();
+            },
+            onClear: () => {
+              chain().unsetHighlight().run();
+              close();
+            }
+          }
+        ) }),
+        sep,
+        /* @__PURE__ */ jsx(Btn, { icon: AlignLeft, label: "Align left", active: editor.isActive({ textAlign: "left" }), onClick: () => chain().setTextAlign("left").run() }),
+        /* @__PURE__ */ jsx(Btn, { icon: AlignCenter, label: "Align centre", active: editor.isActive({ textAlign: "center" }), onClick: () => chain().setTextAlign("center").run() }),
+        /* @__PURE__ */ jsx(Btn, { icon: AlignRight, label: "Align right", active: editor.isActive({ textAlign: "right" }), onClick: () => chain().setTextAlign("right").run() }),
+        sep,
+        /* @__PURE__ */ jsx(Btn, { icon: ListOrdered, label: "Numbered list", active: editor.isActive("orderedList"), onClick: () => chain().toggleOrderedList().run() }),
+        /* @__PURE__ */ jsx(Btn, { icon: List, label: "Bulleted list", active: editor.isActive("bulletList"), onClick: () => chain().toggleBulletList().run() }),
+        /* @__PURE__ */ jsx(Btn, { icon: Quote, label: "Quote", active: editor.isActive("blockquote"), onClick: () => chain().toggleBlockquote().run() }),
+        /* @__PURE__ */ jsx(Btn, { icon: Strikethrough, label: "Strikethrough", active: editor.isActive("strike"), onClick: () => chain().toggleStrike().run() }),
+        sep,
+        /* @__PURE__ */ jsx(Btn, { icon: Link2, label: "Insert link (Ctrl+K)", active: editor.isActive("link"), onClick: setLink }),
+        onPickImage && /* @__PURE__ */ jsx(Btn, { icon: ImagePlus, label: "Insert image", onClick: onPickImage }),
+        /* @__PURE__ */ jsx(Btn, { icon: RemoveFormatting, label: "Remove formatting", onClick: () => chain().unsetAllMarks().clearNodes().run() })
+      ]
+    }
+  );
+}
 
 // src/components/rich-text-editor/mentions.ts
 var MENTION_LIMIT = 8;
@@ -26,7 +253,7 @@ function filterMentions(options, query, limit = MENTION_LIMIT) {
   }
   return [...starts, ...contains].slice(0, limit);
 }
-function cx(...classes) {
+function cx2(...classes) {
   return classes.filter(Boolean).join(" ");
 }
 function ToolbarButton({
@@ -46,7 +273,7 @@ function ToolbarButton({
       disabled,
       onMouseDown: (e) => e.preventDefault(),
       onClick,
-      className: cx(
+      className: cx2(
         "inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-40",
         active && "bg-primary/10 text-primary"
       ),
@@ -93,8 +320,25 @@ function RichTextEditor({
   ariaLabel,
   ariaLabelledBy,
   ariaDescribedBy,
-  mentions
+  mentions,
+  variant = "default",
+  toolbarPosition = "top",
+  showToolbar = true,
+  onUploadImage,
+  imageDataAttributes,
+  onSubmitShortcut,
+  minHeight,
+  autoFocus,
+  apiRef
 }) {
+  const email = variant === "email";
+  const uploadRef = useRef(onUploadImage);
+  uploadRef.current = onUploadImage;
+  const submitRef = useRef(onSubmitShortcut);
+  submitRef.current = onSubmitShortcut;
+  const [imagesOn] = useState(() => onUploadImage !== void 0);
+  const [imageAttrs] = useState(() => imageDataAttributes ?? []);
+  const fileRef = useRef(null);
   const boxRef = useRef(null);
   const mentionsRef = useRef(mentions ?? []);
   mentionsRef.current = mentions ?? [];
@@ -102,9 +346,20 @@ function RichTextEditor({
   const suggestRef = useRef(null);
   suggestRef.current = suggest;
   const [mentionsOn] = useState(() => mentions !== void 0);
+  async function insertImage(view, file) {
+    const upload = uploadRef.current;
+    if (!upload) return;
+    try {
+      const img = await upload(file);
+      const node = view.state.schema.nodes.image?.create({ src: img.src, alt: img.alt ?? file.name, ...img.attrs ?? {} });
+      if (node) view.dispatch(view.state.tr.replaceSelectionWith(node));
+    } catch {
+    }
+  }
   const editor = useEditor({
     immediatelyRender: false,
     editable: !disabled,
+    autofocus: autoFocus ? "end" : false,
     extensions: [
       StarterKit.configure({
         heading: { levels: [2, 3] },
@@ -118,6 +373,15 @@ function RichTextEditor({
         protocols: ["http", "https", "mailto"],
         HTMLAttributes: { rel: "noopener noreferrer nofollow", class: "text-primary underline" }
       }),
+      ...email ? [
+        TextStyle,
+        Color,
+        FontSize,
+        Highlight.configure({ multicolor: true }),
+        TextAlign.configure({ types: ["heading", "paragraph"] }),
+        ...placeholder ? [Placeholder.configure({ placeholder })] : []
+      ] : [],
+      ...imagesOn ? [createDataImage(imageAttrs).configure({ inline: true, allowBase64: false })] : [],
       ...mentionsOn ? [
         Mention.configure({
           HTMLAttributes: { class: "rounded bg-primary/10 px-1 font-medium text-primary" },
@@ -172,12 +436,36 @@ function RichTextEditor({
     ],
     content: value || "",
     editorProps: {
+      handleKeyDown: (_view, event) => {
+        if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && submitRef.current) {
+          event.preventDefault();
+          submitRef.current();
+          return true;
+        }
+        return false;
+      },
+      handlePaste: (view, event) => {
+        const files = Array.from(event.clipboardData?.files ?? []).filter((f) => f.type.startsWith("image/"));
+        if (!uploadRef.current || files.length === 0) return false;
+        event.preventDefault();
+        files.forEach((f) => void insertImage(view, f));
+        return true;
+      },
+      handleDrop: (view, event) => {
+        const files = Array.from(event.dataTransfer?.files ?? []).filter((f) => f.type.startsWith("image/"));
+        if (!uploadRef.current || files.length === 0) return false;
+        event.preventDefault();
+        files.forEach((f) => void insertImage(view, f));
+        return true;
+      },
       attributes: {
-        class: cx(
-          "prose-editor min-h-[140px] w-full px-3 py-2 text-sm text-foreground focus:outline-none",
+        class: cx2(
+          "prose-editor w-full px-3 py-2 text-sm text-foreground focus:outline-none",
+          !minHeight && "min-h-[140px]",
           disabled && "cursor-not-allowed opacity-60"
         ),
         ...placeholder ? { "data-placeholder": placeholder } : {},
+        ...minHeight ? { style: `min-height: ${minHeight}` } : {},
         // The editable area is a textbox for assistive technology; name it from the props.
         role: "textbox",
         "aria-multiline": "true",
@@ -203,23 +491,51 @@ function RichTextEditor({
   useEffect(() => {
     editor?.setEditable(!disabled);
   }, [disabled, editor]);
+  useEffect(() => {
+    if (!apiRef || !editor) return;
+    apiRef.current = {
+      pickImage: () => fileRef.current?.click(),
+      focus: () => editor.commands.focus(),
+      insertHtml: (html) => editor.chain().focus().insertContent(html).run()
+    };
+    return () => {
+      apiRef.current = null;
+    };
+  }, [apiRef, editor]);
   if (!editor) {
-    return /* @__PURE__ */ jsx("div", { className: cx("rounded-lg border border-input bg-background", className), children: /* @__PURE__ */ jsx("div", { className: "h-[180px] animate-pulse rounded-lg bg-muted/40" }) });
+    return /* @__PURE__ */ jsx("div", { className: cx2("rounded-lg border border-input bg-background", className), children: /* @__PURE__ */ jsx("div", { className: "h-[180px] animate-pulse rounded-lg bg-muted/40" }) });
   }
   return /* @__PURE__ */ jsxs(
     "div",
     {
       id,
       ref: boxRef,
-      className: cx(
+      className: cx2(
         // overflow stays visible while the mention list is open so the list is not clipped.
         "relative rounded-lg border border-input bg-background shadow-sm focus-within:ring-1 focus-within:ring-ring",
-        suggest ? "overflow-visible" : "overflow-hidden",
+        // Mention list and the email toolbar's menus must not be clipped.
+        suggest || email ? "overflow-visible" : "overflow-hidden",
         className
       ),
       children: [
-        /* @__PURE__ */ jsx(Toolbar, { editor }),
+        showToolbar && toolbarPosition === "top" && (email ? /* @__PURE__ */ jsx(EmailToolbar, { editor, position: "top", onPickImage: imagesOn ? () => fileRef.current?.click() : void 0 }) : /* @__PURE__ */ jsx(Toolbar, { editor })),
         /* @__PURE__ */ jsx(EditorContent, { editor }),
+        showToolbar && toolbarPosition === "bottom" && (email ? /* @__PURE__ */ jsx(EmailToolbar, { editor, position: "bottom", onPickImage: imagesOn ? () => fileRef.current?.click() : void 0 }) : /* @__PURE__ */ jsx(Toolbar, { editor })),
+        imagesOn && /* @__PURE__ */ jsx(
+          "input",
+          {
+            ref: fileRef,
+            type: "file",
+            accept: "image/*",
+            multiple: true,
+            hidden: true,
+            onChange: (e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              files.forEach((f) => void insertImage(editor.view, f));
+            }
+          }
+        ),
         suggest && /* @__PURE__ */ jsx(
           "ul",
           {
@@ -233,7 +549,7 @@ function RichTextEditor({
                 type: "button",
                 onMouseDown: (e) => e.preventDefault(),
                 onClick: () => suggest.command({ id: item.id, label: item.label }),
-                className: cx(
+                className: cx2(
                   "flex w-full flex-col items-start rounded px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground",
                   i === suggest.index && "bg-accent text-accent-foreground"
                 ),
@@ -251,6 +567,6 @@ function RichTextEditor({
 }
 var RichText = RichTextEditor;
 
-export { MENTION_LIMIT, RichText, RichTextEditor, filterMentions };
+export { EMAIL_COLORS, EMAIL_FONT_SIZES, EmailToolbar, MENTION_LIMIT, RichText, RichTextEditor, createDataImage, filterMentions };
 //# sourceMappingURL=index.js.map
 //# sourceMappingURL=index.js.map
