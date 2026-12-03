@@ -27,7 +27,7 @@ function TreasuryPaymentModal({
 }) {
   const [paymentState, setPaymentState] = react.useState("loading");
   const [paymentResult, setPaymentResult] = react.useState(null);
-  const [errorMessage, setErrorMessage] = react.useState("");
+  const [errorMessage2, setErrorMessage] = react.useState("");
   const iframeRef = react.useRef(null);
   const timeoutRef = react.useRef(null);
   const dialogRef = react.useRef(null);
@@ -149,7 +149,7 @@ function TreasuryPaymentModal({
       setPaymentState("checkout");
     }
   }, [paymentState]);
-  const statusText = paymentState === "loading" ? "Loading payment options." : paymentState === "checkout" ? "Payment options are ready." : paymentState === "confirmed" ? "Payment successful." : paymentState === "failed" ? `Payment failed. ${errorMessage}` : "Payment session expired.";
+  const statusText2 = paymentState === "loading" ? "Loading payment options." : paymentState === "checkout" ? "Payment options are ready." : paymentState === "confirmed" ? "Payment successful." : paymentState === "failed" ? `Payment failed. ${errorMessage2}` : "Payment session expired.";
   if (!open) return null;
   if (typeof document === "undefined") return null;
   const actionButton = "mt-6 min-h-11 px-6 py-2 rounded-lg bg-primary text-primary-foreground hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
@@ -198,7 +198,7 @@ function TreasuryPaymentModal({
                 }
               )
             ] }),
-            /* @__PURE__ */ jsxRuntime.jsx("p", { role: "status", "aria-live": "polite", "aria-atomic": "true", className: "sr-only", children: statusText }),
+            /* @__PURE__ */ jsxRuntime.jsx("p", { role: "status", "aria-live": "polite", "aria-atomic": "true", className: "sr-only", children: statusText2 }),
             /* @__PURE__ */ jsxRuntime.jsx("div", { className: "flex-1 min-h-0 overflow-y-auto relative", children: paymentState === "expired" ? /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "flex flex-col items-center justify-center py-12 px-6 text-center", children: [
               /* @__PURE__ */ jsxRuntime.jsx("div", { "aria-hidden": "true", className: "w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center mb-4", children: /* @__PURE__ */ jsxRuntime.jsxs("svg", { xmlns: "http://www.w3.org/2000/svg", width: "32", height: "32", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", className: "text-amber-700", children: [
                 /* @__PURE__ */ jsxRuntime.jsx("circle", { cx: "12", cy: "12", r: "10" }),
@@ -239,7 +239,7 @@ function TreasuryPaymentModal({
                 /* @__PURE__ */ jsxRuntime.jsx("path", { d: "m9 9 6 6" })
               ] }) }),
               /* @__PURE__ */ jsxRuntime.jsx("h3", { className: "text-lg font-semibold mb-2 text-foreground", children: "Payment Failed" }),
-              /* @__PURE__ */ jsxRuntime.jsx("p", { className: "text-sm text-muted-foreground", children: errorMessage }),
+              /* @__PURE__ */ jsxRuntime.jsx("p", { className: "text-sm text-muted-foreground", children: errorMessage2 }),
               /* @__PURE__ */ jsxRuntime.jsx(
                 "button",
                 {
@@ -1227,6 +1227,375 @@ function resolveDefaultAccount(accounts, method, outletId, invoiceType) {
   return active.find((a) => a.account_type === "cash");
 }
 
+// src/components/payments/payment-ladder.ts
+var MPESA_MANUAL_STEP = "mpesa_manual";
+var MANUAL_ENTRY_STEPS = /* @__PURE__ */ new Set([MPESA_MANUAL_STEP]);
+var NO_PROMPT_STEPS = /* @__PURE__ */ new Set([MPESA_MANUAL_STEP, "payhero_offline"]);
+function isManualEntryStep(step) {
+  return !!step && MANUAL_ENTRY_STEPS.has(step);
+}
+function stringList(value) {
+  if (!Array.isArray(value)) return [];
+  const out = [];
+  for (const v of value) {
+    if (typeof v === "string" && v.trim() !== "" && !out.includes(v.trim())) out.push(v.trim());
+  }
+  return out;
+}
+function normalizePaymentOptions(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw;
+  if (!Array.isArray(r.primary) && !Array.isArray(r.standalone)) return null;
+  const primary = stringList(r.primary).filter((s) => !MANUAL_ENTRY_STEPS.has(s));
+  const ladder = primary.length > 0 ? stringList(r.ladder).filter((s) => !primary.includes(s)) : [];
+  const out = { primary, ladder, standalone: stringList(r.standalone) };
+  if (primary.length === 0 && out.standalone.length === 0) out.standalone = [MPESA_MANUAL_STEP];
+  if (typeof r.context === "string") out.context = r.context;
+  if (Array.isArray(r.payhero_methods)) out.payhero_methods = stringList(r.payhero_methods);
+  if (typeof r.version === "string") out.version = r.version;
+  if (typeof r.source === "string") out.source = r.source;
+  return out;
+}
+function ladderSteps(options) {
+  if (!options) return [];
+  const out = [];
+  for (const s of [...options.primary, ...options.ladder]) if (!out.includes(s)) out.push(s);
+  return out;
+}
+function showsManualStandalone(options) {
+  return !!options?.standalone.includes(MPESA_MANUAL_STEP);
+}
+function paymentOptionsUrl(baseUrl, tenant, context, extra = {}) {
+  const qs = new URLSearchParams({ context });
+  if (extra.currency) qs.set("currency", extra.currency);
+  if (extra.referenceType) qs.set("reference_type", extra.referenceType);
+  if (extra.intentId) qs.set("intent_id", extra.intentId);
+  return `${baseUrl.replace(/\/+$/, "")}/api/v1/pay/${encodeURIComponent(tenant)}/payment-options?${qs.toString()}`;
+}
+var DEFAULT_LADDER_BUDGETS = {
+  initiateMs: 1e4,
+  stkWaitMs: 6e4,
+  pollRequestMs: 1e4,
+  pollBackoffMs: [3e3, 5e3, 8e3],
+  pollCapMs: 15e3,
+  maxPollAttempts: 40
+};
+function pollDelayMs(attempt, budgets = DEFAULT_LADDER_BUDGETS) {
+  const seq = budgets.pollBackoffMs.length > 0 ? budgets.pollBackoffMs : [budgets.pollCapMs];
+  const n = Math.max(0, Math.floor(attempt));
+  if (n < seq.length) return Math.min(seq[n], budgets.pollCapMs);
+  let a = seq.length > 1 ? seq[seq.length - 2] : seq[0];
+  let b = seq[seq.length - 1];
+  for (let i = seq.length; i <= n; i++) {
+    const next = Math.min(a + b, budgets.pollCapMs);
+    a = b;
+    b = next;
+    if (b >= budgets.pollCapMs) return budgets.pollCapMs;
+  }
+  return Math.min(b, budgets.pollCapMs);
+}
+var defaultScheduler = (fn, ms) => {
+  const id = setTimeout(fn, ms);
+  return () => clearTimeout(id);
+};
+function errorMessage(err) {
+  if (err instanceof Error && err.message) return err.message;
+  return typeof err === "string" && err ? err : "failed";
+}
+function createLadderRunner(steps, deps) {
+  const budgets = { ...DEFAULT_LADDER_BUDGETS, ...deps.budgets };
+  const schedule = deps.schedule ?? defaultScheduler;
+  let state = { phase: "idle", step: null, index: -1, nextStep: steps[0] ?? null, offerNext: false, attempts: 0 };
+  let stopped = false;
+  let settled = false;
+  let polling = false;
+  let initiated = false;
+  let runId = 0;
+  let cancelPollTimer = null;
+  let cancelStkTimer = null;
+  let initiateAbort = null;
+  let pollAbort = null;
+  const done = () => stopped || settled;
+  function emit(patch) {
+    state = { ...state, ...patch };
+    if (!stopped) deps.onState?.(state);
+  }
+  function clearStepTimers() {
+    cancelStkTimer?.();
+    cancelStkTimer = null;
+    initiateAbort?.abort();
+    initiateAbort = null;
+  }
+  function clearAll() {
+    clearStepTimers();
+    cancelPollTimer?.();
+    cancelPollTimer = null;
+    pollAbort?.abort();
+    pollAbort = null;
+    polling = false;
+  }
+  function settle() {
+    if (settled || stopped) return;
+    settled = true;
+    clearAll();
+    emit({ phase: "succeeded", offerNext: false, error: void 0 });
+    deps.onSettled?.();
+  }
+  function scheduleNextPoll() {
+    if (done()) return;
+    if (state.attempts >= budgets.maxPollAttempts) {
+      polling = false;
+      clearStepTimers();
+      emit({ phase: "pending", offerNext: false });
+      return;
+    }
+    cancelPollTimer = schedule(() => {
+      cancelPollTimer = null;
+      void pollOnce();
+    }, pollDelayMs(state.attempts, budgets));
+  }
+  async function pollOnce() {
+    if (done()) return;
+    const ctrl = new AbortController();
+    pollAbort = ctrl;
+    const cancelTimeout = schedule(() => ctrl.abort(), budgets.pollRequestMs);
+    let result = "pending";
+    try {
+      result = await deps.poll(ctrl.signal);
+    } catch {
+      result = "pending";
+    } finally {
+      cancelTimeout();
+      if (pollAbort === ctrl) pollAbort = null;
+    }
+    if (done()) return;
+    emit({ attempts: state.attempts + 1 });
+    if (result === "succeeded") {
+      settle();
+      return;
+    }
+    if (result === "failed") {
+      polling = false;
+      clearStepTimers();
+      emit({ phase: "step_failed", offerNext: true, error: "failed" });
+      return;
+    }
+    scheduleNextPoll();
+  }
+  function startPolling() {
+    if (polling || done()) return;
+    polling = true;
+    scheduleNextPoll();
+  }
+  async function goTo(index) {
+    if (done()) return;
+    const step = steps[index];
+    if (!step) return;
+    clearStepTimers();
+    const id = ++runId;
+    const nextStep = steps[index + 1] ?? null;
+    if (MANUAL_ENTRY_STEPS.has(step)) {
+      emit({ phase: "manual", step, index, nextStep, offerNext: false, error: void 0 });
+      if (initiated) startPolling();
+      return;
+    }
+    emit({ phase: "initiating", step, index, nextStep, offerNext: false, error: void 0 });
+    const ctrl = new AbortController();
+    initiateAbort = ctrl;
+    let timedOut = false;
+    const cancelTimeout = schedule(() => {
+      timedOut = true;
+      ctrl.abort();
+    }, budgets.initiateMs);
+    let failure = null;
+    try {
+      await deps.initiate(step, ctrl.signal);
+    } catch (err) {
+      failure = timedOut ? "timeout" : errorMessage(err);
+    } finally {
+      cancelTimeout();
+      if (initiateAbort === ctrl) initiateAbort = null;
+    }
+    if (id !== runId || done()) return;
+    if (failure === null && timedOut) failure = "timeout";
+    if (failure !== null) {
+      emit({ phase: "step_failed", offerNext: true, error: failure });
+      return;
+    }
+    initiated = true;
+    emit({ phase: "waiting", offerNext: false });
+    if (!NO_PROMPT_STEPS.has(step)) {
+      cancelStkTimer = schedule(() => {
+        cancelStkTimer = null;
+        if (id === runId && !done() && state.phase === "waiting") emit({ offerNext: true, error: "no_confirmation" });
+      }, budgets.stkWaitMs);
+    }
+    startPolling();
+  }
+  return {
+    start(step) {
+      const index = step ? steps.indexOf(step) : 0;
+      void goTo(index < 0 ? 0 : index);
+    },
+    stepDown() {
+      if (state.index + 1 < steps.length) void goTo(state.index + 1);
+    },
+    markSettled() {
+      settle();
+    },
+    stop() {
+      if (stopped) return;
+      stopped = true;
+      runId++;
+      clearAll();
+      state = { ...state, phase: "stopped" };
+    },
+    getState: () => state
+  };
+}
+var lastGoodOptions = /* @__PURE__ */ new Map();
+var OPTIONS_TIMEOUT_MS = 1e4;
+function usePaymentOptions(args) {
+  const { baseUrl, tenant, context, currency, referenceType, intentId, fetcher, cacheKey, enabled = true } = args;
+  const url = !fetcher && baseUrl && tenant ? paymentOptionsUrl(baseUrl, tenant, context, { currency, referenceType, intentId }) : null;
+  const key = fetcher ? `fetcher:${cacheKey ?? context}` : url;
+  const fetcherRef = react.useRef(fetcher);
+  fetcherRef.current = fetcher;
+  const [options, setOptions] = react.useState(() => key ? lastGoodOptions.get(key) ?? null : null);
+  const [loading, setLoading] = react.useState(false);
+  const [error, setError] = react.useState(null);
+  const [nonce, setNonce] = react.useState(0);
+  react.useEffect(() => {
+    if (!enabled || !key) return;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), OPTIONS_TIMEOUT_MS);
+    let cancelled = false;
+    setLoading(true);
+    const load = async () => {
+      if (fetcherRef.current) return fetcherRef.current(ctrl.signal);
+      const res = await fetch(url, { signal: ctrl.signal, headers: { Accept: "application/json" } });
+      if (!res.ok) throw new Error(`payment options: HTTP ${res.status}`);
+      return res.json();
+    };
+    load().then((raw) => {
+      if (cancelled) return;
+      const parsed = normalizePaymentOptions(raw);
+      if (!parsed) throw new Error("payment options: unexpected answer");
+      lastGoodOptions.set(key, parsed);
+      setOptions(parsed);
+      setError(null);
+    }).catch((err) => {
+      if (cancelled) return;
+      setOptions(lastGoodOptions.get(key) ?? null);
+      setError(err instanceof Error ? err.message : "payment options unavailable");
+    }).finally(() => {
+      clearTimeout(timer);
+      if (!cancelled) setLoading(false);
+    });
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [enabled, key, url, nonce]);
+  const refetch = react.useCallback(() => setNonce((n) => n + 1), []);
+  return { options, loading, error, refetch };
+}
+function usePaymentLadder(args) {
+  const { steps, budgets } = args;
+  const latest = react.useRef(args);
+  latest.current = args;
+  const stepsKey = steps.join(",");
+  const runnerRef = react.useRef(null);
+  const [state, setState] = react.useState({
+    phase: "idle",
+    step: null,
+    index: -1,
+    nextStep: steps[0] ?? null,
+    offerNext: false,
+    attempts: 0
+  });
+  react.useEffect(() => {
+    const runner = createLadderRunner(stepsKey ? stepsKey.split(",") : [], {
+      initiate: (step, signal) => latest.current.initiate(step, signal),
+      poll: (signal) => latest.current.poll(signal),
+      onSettled: () => latest.current.onSettled?.(),
+      onState: setState,
+      budgets
+    });
+    runnerRef.current = runner;
+    setState(runner.getState());
+    return () => {
+      runner.stop();
+      if (runnerRef.current === runner) runnerRef.current = null;
+    };
+  }, [stepsKey]);
+  const start = react.useCallback((step) => runnerRef.current?.start(step), []);
+  const stepDown = react.useCallback(() => runnerRef.current?.stepDown(), []);
+  const markSettled = react.useCallback(() => runnerRef.current?.markSettled(), []);
+  return { state, start, stepDown, markSettled };
+}
+var buttonBase = "inline-flex items-center justify-center min-h-11 px-4 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
+var primaryButton = `${buttonBase} bg-primary text-primary-foreground hover:bg-primary/90`;
+var secondaryButton = `${buttonBase} border border-border bg-background text-foreground hover:bg-muted`;
+function statusText(state, label) {
+  const step = state.step ? label(state.step) : "";
+  switch (state.phase) {
+    case "initiating":
+      return `Starting ${step}...`;
+    case "waiting":
+      return state.offerNext ? `No confirmation from ${step} yet. We are still checking, or you can pay another way.` : `Waiting for you to approve the ${step} payment.`;
+    case "step_failed":
+      return state.error === "timeout" ? `${step} did not respond in time.` : `${step} did not go through.`;
+    case "succeeded":
+      return "Payment received.";
+    case "pending":
+      return "Your payment is pending. We will confirm it as soon as it arrives.";
+    default:
+      return "";
+  }
+}
+function PaymentLadder({
+  options,
+  initiate,
+  poll,
+  onSettled,
+  renderManualEntry,
+  renderStepDetail,
+  labelFor,
+  budgets,
+  className
+}) {
+  const steps = ladderSteps(options);
+  const standalone = (options?.standalone ?? []).filter((s) => !options?.primary.includes(s));
+  const allSteps = [...steps, ...standalone.filter((s) => !steps.includes(s))];
+  const label = labelFor ?? ((s) => getPaymentMethodLabel(s));
+  const { state, start, stepDown, markSettled } = usePaymentLadder({ steps: allSteps, initiate, poll, onSettled, budgets });
+  if (!options) return null;
+  const busy = state.phase === "initiating" || state.phase === "waiting" && !state.offerNext;
+  const finished = state.phase === "succeeded" || state.phase === "pending";
+  const nextInLadder = state.index >= 0 && state.index + 1 < steps.length ? steps[state.index + 1] : null;
+  const message = statusText(state, label);
+  return /* @__PURE__ */ jsxRuntime.jsxs("div", { className: className ?? "flex flex-col gap-3", children: [
+    state.phase === "idle" && /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "flex flex-col gap-2", children: [
+      options.primary.map((step) => /* @__PURE__ */ jsxRuntime.jsxs("button", { type: "button", className: primaryButton, onClick: () => start(step), children: [
+        "Pay with ",
+        label(step)
+      ] }, step)),
+      standalone.map((step) => /* @__PURE__ */ jsxRuntime.jsx("button", { type: "button", className: secondaryButton, onClick: () => start(step), children: label(step) }, step))
+    ] }),
+    message && /* @__PURE__ */ jsxRuntime.jsx("p", { role: "status", "aria-live": "polite", className: "text-sm text-muted-foreground", children: message }),
+    state.step && !finished && renderStepDetail?.(state.step, state),
+    state.phase === "manual" && state.step && isManualEntryStep(state.step) && renderManualEntry?.(state.step, { settle: markSettled }),
+    !finished && state.offerNext && nextInLadder && /* @__PURE__ */ jsxRuntime.jsx("button", { type: "button", className: secondaryButton, disabled: busy, onClick: stepDown, children: nextInLadder === MPESA_MANUAL_STEP ? "Enter the M-Pesa code instead" : `Try ${label(nextInLadder)} instead` }),
+    state.phase === "step_failed" && !nextInLadder && state.step && /* @__PURE__ */ jsxRuntime.jsxs("button", { type: "button", className: secondaryButton, onClick: () => start(state.step ?? void 0), children: [
+      "Try ",
+      label(state.step),
+      " again"
+    ] })
+  ] });
+}
+
 exports.AIRTEL_MONEY = AIRTEL_MONEY;
 exports.AIRTEL_MONEY_MANUAL = AIRTEL_MONEY_MANUAL;
 exports.AccountForm = AccountForm;
@@ -1242,10 +1611,12 @@ exports.CUSTOMER_ADVANCE = CUSTOMER_ADVANCE;
 exports.CardMark = CardMark;
 exports.CashMark = CashMark;
 exports.CurrencyChangeConfirmModal = CurrencyChangeConfirmModal;
+exports.DEFAULT_LADDER_BUDGETS = DEFAULT_LADDER_BUDGETS;
 exports.EMPTY_ACCOUNT_FORM = EMPTY_ACCOUNT_FORM;
 exports.MPESA_B2B = MPESA_B2B;
 exports.MPESA_B2C = MPESA_B2C;
 exports.MPESA_MANUAL = MPESA_MANUAL;
+exports.MPESA_MANUAL_STEP = MPESA_MANUAL_STEP;
 exports.MPESA_STK = MPESA_STK;
 exports.MTN_MOMO = MTN_MOMO;
 exports.MTN_MOMO_MANUAL = MTN_MOMO_MANUAL;
@@ -1259,6 +1630,7 @@ exports.PAYOUT_METHODS = PAYOUT_METHODS;
 exports.PAYSTACK = PAYSTACK;
 exports.PAY_SUPPLIER_METHODS = PAY_SUPPLIER_METHODS;
 exports.PayHeroLogo = PayHeroLogo;
+exports.PaymentLadder = PaymentLadder;
 exports.PaystackLogo = PaystackLogo;
 exports.RECEIVE_METHODS = RECEIVE_METHODS;
 exports.SETTLE_CREDIT_SALE_METHODS = SETTLE_CREDIT_SALE_METHODS;
@@ -1269,6 +1641,7 @@ exports.SplitPayMark = SplitPayMark;
 exports.TreasuryPaymentModal = TreasuryPaymentModal;
 exports.VisaLogo = VisaLogo;
 exports.WhatsAppLogo = WhatsAppLogo;
+exports.createLadderRunner = createLadderRunner;
 exports.datetimeLocalToISO = datetimeLocalToISO;
 exports.decimalPlacesFor = decimalPlacesFor;
 exports.formatCompactCurrency = formatCompactCurrency;
@@ -1277,11 +1650,19 @@ exports.formatMoneyInputValue = formatMoneyInputValue;
 exports.formatMoneyText = formatMoneyText;
 exports.getPaymentMethodLabel = getPaymentMethodLabel;
 exports.isAccountFormValid = isAccountFormValid;
+exports.isManualEntryStep = isManualEntryStep;
+exports.ladderSteps = ladderSteps;
 exports.normalizeCurrency = normalizeCurrency;
+exports.normalizePaymentOptions = normalizePaymentOptions;
 exports.nowDatetimeLocal = nowDatetimeLocal;
 exports.parseMoneyInput = parseMoneyInput;
+exports.paymentOptionsUrl = paymentOptionsUrl;
+exports.pollDelayMs = pollDelayMs;
 exports.resolveDefaultAccount = resolveDefaultAccount;
 exports.roundMoney = roundMoney;
+exports.showsManualStandalone = showsManualStandalone;
 exports.usableSettlementMethods = usableSettlementMethods;
+exports.usePaymentLadder = usePaymentLadder;
+exports.usePaymentOptions = usePaymentOptions;
 //# sourceMappingURL=index.cjs.map
 //# sourceMappingURL=index.cjs.map

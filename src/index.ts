@@ -31,6 +31,34 @@ export {
 } from './components/payments/settlement-modal';
 export { usableSettlementMethods, type UsableSettlementMethods } from './components/payments/usable-settlement-methods';
 export {
+  DEFAULT_LADDER_BUDGETS,
+  MPESA_MANUAL_STEP,
+  createLadderRunner,
+  isManualEntryStep,
+  ladderSteps,
+  normalizePaymentOptions,
+  paymentOptionsUrl,
+  pollDelayMs,
+  showsManualStandalone,
+  type LadderBudgets,
+  type LadderPhase,
+  type LadderRunner,
+  type LadderRunnerDeps,
+  type LadderState,
+  type PaymentOptions,
+  type PollResult,
+  type Scheduler,
+} from './components/payments/payment-ladder';
+export {
+  PaymentLadder,
+  usePaymentLadder,
+  usePaymentOptions,
+  type PaymentLadderProps,
+  type UsePaymentLadderArgs,
+  type UsePaymentOptionsArgs,
+  type UsePaymentOptionsResult,
+} from './components/payments/payment-ladder-view';
+export {
   CURRENCY_META,
   SUPPORTED_CURRENCIES,
   formatCurrency,

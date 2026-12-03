@@ -81,3 +81,31 @@ export {
   resolveDefaultAccount,
   type DefaultAccountCandidate,
 } from './default-account';
+export {
+  DEFAULT_LADDER_BUDGETS,
+  MPESA_MANUAL_STEP,
+  createLadderRunner,
+  isManualEntryStep,
+  ladderSteps,
+  normalizePaymentOptions,
+  paymentOptionsUrl,
+  pollDelayMs,
+  showsManualStandalone,
+  type LadderBudgets,
+  type LadderPhase,
+  type LadderRunner,
+  type LadderRunnerDeps,
+  type LadderState,
+  type PaymentOptions,
+  type PollResult,
+  type Scheduler,
+} from './payment-ladder';
+export {
+  PaymentLadder,
+  usePaymentLadder,
+  usePaymentOptions,
+  type PaymentLadderProps,
+  type UsePaymentLadderArgs,
+  type UsePaymentOptionsArgs,
+  type UsePaymentOptionsResult,
+} from './payment-ladder-view';

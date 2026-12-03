@@ -1,5 +1,5 @@
 import * as react from 'react';
-import { CSSProperties } from 'react';
+import { ReactNode, CSSProperties } from 'react';
 import * as react_jsx_runtime from 'react/jsx-runtime';
 
 interface PaymentResult {
@@ -160,6 +160,199 @@ declare function usableSettlementMethods<T extends {
     value: string;
 }>(methods: readonly T[], usable?: UsableSettlementMethods | null): T[];
 
+/**
+ * The payment fallback ladder, without React.
+ *
+ * Treasury resolves which methods a payment screen offers (GET /api/v1/pay/{tenant}/payment-options):
+ * the live online gateways first (`primary`), then the fallback steps (`ladder`, e.g. the PayHero
+ * offline paybill and then the manual M-Pesa code), and the methods that also show on their own
+ * (`standalone`). While an online gateway is live the manual code is never primary; it only appears
+ * in the ladder, or standalone when the tenant allows it.
+ *
+ * The runner below walks one payment intent down that ladder. Each step has a budget: the initiate
+ * call gets 10 s, then an STK prompt gets 60 s before the next option is offered. Polling of the
+ * intent keeps going while the payer steps down, so a late success still settles once. Polling
+ * backs off 3 s, 5 s, 8 s and so on up to 15 s, stops after 40 attempts and reports "pending".
+ * stop() cancels every timer and request, so a screen that unmounts never polls again.
+ */
+/** What treasury (or a service proxying it, such as pos-api) answers for payment-options. */
+interface PaymentOptions {
+    context?: string;
+    /** Live online gateways in ladder order: paystack, payhero, mpesa (Daraja STK). */
+    primary: string[];
+    /** Fallback steps after the online ones. Always empty when primary is empty. */
+    ladder: string[];
+    /** Methods that also show on their own, e.g. ["mpesa_manual"] with no online gateway. */
+    standalone: string[];
+    /** The PayHero rails (payhero_offline is left out when it is a ladder step). */
+    payhero_methods?: string[];
+    version?: string;
+    source?: string;
+}
+/** The manual M-Pesa code: a step the payer fills in by hand, never a primary option. */
+declare const MPESA_MANUAL_STEP = "mpesa_manual";
+/** Whether the payer completes this step by hand (the screen shows a code form). */
+declare function isManualEntryStep(step: string | null | undefined): boolean;
+/**
+ * Reads a payment-options answer defensively. Returns null when it is not one (so the caller keeps
+ * its last good answer or today's behaviour). The owner rule is enforced here too: the manual code
+ * is dropped from primary, and the ladder is empty when there is no online gateway.
+ */
+declare function normalizePaymentOptions(raw: unknown): PaymentOptions | null;
+/** The ordered steps one payment walks through: the online gateways, then the fallbacks. */
+declare function ladderSteps(options: PaymentOptions | null | undefined): string[];
+/** Whether the manual code shows on its own (outside the ladder). */
+declare function showsManualStandalone(options: PaymentOptions | null | undefined): boolean;
+/** Builds the public payment-options URL on treasury. */
+declare function paymentOptionsUrl(baseUrl: string, tenant: string, context: string, extra?: {
+    currency?: string;
+    referenceType?: string;
+    intentId?: string;
+}): string;
+interface LadderBudgets {
+    /** How long one initiate call may take before the step counts as failed. */
+    initiateMs: number;
+    /** How long to wait for an STK prompt to be confirmed before offering the next option. */
+    stkWaitMs: number;
+    /** How long one status poll request may take. */
+    pollRequestMs: number;
+    /** The first poll delays; later ones keep growing (each the sum of the two before). */
+    pollBackoffMs: number[];
+    /** No poll delay is longer than this. */
+    pollCapMs: number;
+    /** Polling stops after this many attempts and the payment shows as pending. */
+    maxPollAttempts: number;
+}
+declare const DEFAULT_LADDER_BUDGETS: LadderBudgets;
+/** The delay before poll number `attempt` (0 based): 3 s, 5 s, 8 s, 13 s, then 15 s. */
+declare function pollDelayMs(attempt: number, budgets?: Pick<LadderBudgets, 'pollBackoffMs' | 'pollCapMs'>): number;
+/** What one status poll found. */
+type PollResult = 'succeeded' | 'failed' | 'pending';
+/**
+ * idle: nothing started. initiating: the initiate call is running. waiting: the step started and
+ * the intent is being polled. manual: the payer is filling in a code by hand (polling goes on).
+ * step_failed: this step failed or timed out; the next option is offered. succeeded: settled once.
+ * pending: polling ran out of attempts without an answer. stopped: the screen went away.
+ */
+type LadderPhase = 'idle' | 'initiating' | 'waiting' | 'manual' | 'step_failed' | 'succeeded' | 'pending' | 'stopped';
+interface LadderState {
+    phase: LadderPhase;
+    /** The step in use, or null before the first one. */
+    step: string | null;
+    index: number;
+    /** The option the screen may offer next, or null at the bottom of the ladder. */
+    nextStep: string | null;
+    /** True once the step's budget ran out or it failed: the screen shows the next option. */
+    offerNext: boolean;
+    /** Polls made so far for this intent. */
+    attempts: number;
+    /** Why the step failed: "timeout", "no_confirmation", "failed" or the initiate error message. */
+    error?: string;
+}
+/** Runs fn after ms and returns a function that cancels it. */
+type Scheduler = (fn: () => void, ms: number) => () => void;
+interface LadderRunnerDeps {
+    /** Starts a step on the intent (STK push, PayHero checkout, offline paybill). Must honour the signal. */
+    initiate: (step: string, signal: AbortSignal) => Promise<void>;
+    /** Reads the intent's status once. Errors count as pending. */
+    poll: (signal: AbortSignal) => Promise<PollResult>;
+    onState?: (state: LadderState) => void;
+    /** Called once, the first time the intent is seen to succeed. */
+    onSettled?: () => void;
+    budgets?: Partial<LadderBudgets>;
+    /** Timer source, swapped in tests. */
+    schedule?: Scheduler;
+}
+interface LadderRunner {
+    /** Starts the given step (by name), or the first one. */
+    start: (step?: string) => void;
+    /** Moves to the next step on the same intent. Polling keeps going. */
+    stepDown: () => void;
+    /** Settles from outside, e.g. after a manual code was accepted. Ignored after the first settle. */
+    markSettled: () => void;
+    /** Cancels every timer and request. Safe to call more than once; emits nothing. */
+    stop: () => void;
+    getState: () => LadderState;
+}
+/** Creates a runner for one payment intent over the given ordered steps. */
+declare function createLadderRunner(steps: readonly string[], deps: LadderRunnerDeps): LadderRunner;
+
+interface UsePaymentOptionsArgs {
+    /** Treasury's base URL. Ignored when `fetcher` is given. */
+    baseUrl?: string;
+    /** Tenant UUID or slug. */
+    tenant?: string;
+    /** pos | invoice | ordering | subscription. */
+    context: string;
+    currency?: string;
+    referenceType?: string;
+    intentId?: string;
+    /** Reads the answer some other way (e.g. pos-api's /pos/payment-options). Must honour the signal. */
+    fetcher?: (signal: AbortSignal) => Promise<unknown>;
+    /** Cache key for `fetcher`; defaults to the context. */
+    cacheKey?: string;
+    enabled?: boolean;
+}
+interface UsePaymentOptionsResult {
+    /** The resolved options, the last good ones after a failure, or null when nothing is known yet. */
+    options: PaymentOptions | null;
+    loading: boolean;
+    /** Set when the latest fetch failed (options may still hold the last good answer). */
+    error: string | null;
+    refetch: () => void;
+}
+/**
+ * Loads the tenant's payment options (GET /api/v1/pay/{tenant}/payment-options). One request per
+ * change with a 10 s timeout and no retry loop; a failure keeps the last good answer. null options
+ * means "unknown", and the caller keeps its current behaviour.
+ */
+declare function usePaymentOptions(args: UsePaymentOptionsArgs): UsePaymentOptionsResult;
+interface UsePaymentLadderArgs {
+    steps: readonly string[];
+    initiate: (step: string, signal: AbortSignal) => Promise<void>;
+    poll: (signal: AbortSignal) => Promise<PollResult>;
+    onSettled?: () => void;
+    budgets?: Partial<LadderBudgets>;
+}
+/**
+ * Runs the ladder for one intent and exposes its state. The runner is stopped on unmount and
+ * whenever the steps change, so no poll outlives the screen.
+ */
+declare function usePaymentLadder(args: UsePaymentLadderArgs): {
+    state: LadderState;
+    start: (step?: string) => void | undefined;
+    stepDown: () => void | undefined;
+    markSettled: () => void | undefined;
+};
+interface PaymentLadderProps {
+    /** From usePaymentOptions. null renders nothing (the caller keeps its own screen). */
+    options: PaymentOptions | null;
+    /** Starts a step on the intent (STK push, PayHero checkout, offline paybill). */
+    initiate: (step: string, signal: AbortSignal) => Promise<void>;
+    /** Reads the intent's status once. */
+    poll: (signal: AbortSignal) => Promise<PollResult>;
+    /** Called once when the intent succeeds. */
+    onSettled?: () => void;
+    /**
+     * Renders the manual code form for mpesa_manual (and anything else typed by hand). Call
+     * `settle()` once the code is accepted, so a late STK success cannot settle a second time.
+     */
+    renderManualEntry?: (step: string, ctx: {
+        settle: () => void;
+    }) => ReactNode;
+    /** Extra detail under a step while it waits (e.g. paybill instructions for payhero_offline). */
+    renderStepDetail?: (step: string, state: LadderState) => ReactNode;
+    labelFor?: (step: string) => string;
+    budgets?: Partial<LadderBudgets>;
+    className?: string;
+}
+/**
+ * The payment fallback ladder: the online gateways first, then (after a failure or when the STK
+ * budget runs out) the next option on the same intent, down to the manual M-Pesa code. A manual
+ * code shown standalone sits apart as its own option.
+ */
+declare function PaymentLadder({ options, initiate, poll, onSettled, renderManualEntry, renderStepDetail, labelFor, budgets, className, }: PaymentLadderProps): react_jsx_runtime.JSX.Element | null;
+
 interface MoneyInputProps {
     /** The amount, or null when the field is empty. */
     value: number | null | undefined;
@@ -305,4 +498,4 @@ declare function AccountForm({ value, onChange, currencies, currencyLabel, banks
  *  button on this rather than each consumer re-deriving the same per-type rule. */
 declare function isAccountFormValid(value: AccountFormValue): boolean;
 
-export { VisaLogo as $, AIRTEL_MONEY as A, BANK as B, CARD as C, MtnMomoLogo as D, EMPTY_ACCOUNT_FORM as E, PAYOUT_METHODS as F, PAYSTACK as G, PAY_SUPPLIER_METHODS as H, PayHeroLogo as I, type PaymentResult as J, PaystackLogo as K, type PaystackLogoProps as L, MPESA_B2B as M, STORE_CREDIT as N, OTHER_MANUAL as O, PAYMENT_METHOD_LABELS as P, type SettlementMethod as Q, RECEIVE_METHODS as R, SETTLE_CREDIT_SALE_METHODS as S, SettlementModal as T, type SettlementModalProps as U, type SettlementMode as V, type SettlementSubmitInput as W, SplitPayMark as X, TreasuryPaymentModal as Y, type TreasuryPaymentModalProps as Z, type UsableSettlementMethods as _, AIRTEL_MONEY_MANUAL as a, WhatsAppLogo as a0, datetimeLocalToISO as a1, getPaymentMethodLabel as a2, isAccountFormValid as a3, nowDatetimeLocal as a4, usableSettlementMethods as a5, AccountForm as b, type AccountFormBankOption as c, type AccountFormProps as d, type AccountFormValue as e, type AccountType as f, AirtelMoneyLogo as g, BANK_TRANSFER as h, CARD_MANUAL as i, CASH as j, CHEQUE as k, CUSTOMER_ADVANCE as l, CardMark as m, CashMark as n, CurrencyChangeConfirmModal as o, type CurrencyChangeConfirmModalProps as p, type CurrencyChangeExampleRow as q, MPESA_B2C as r, MPESA_MANUAL as s, MPESA_STK as t, MTN_MOMO as u, MTN_MOMO_MANUAL as v, MastercardLogo as w, MoneyInput as x, type MoneyInputProps as y, MpesaLogo as z };
+export { SETTLE_CREDIT_SALE_METHODS as $, AIRTEL_MONEY as A, BANK as B, CARD as C, DEFAULT_LADDER_BUDGETS as D, EMPTY_ACCOUNT_FORM as E, MTN_MOMO_MANUAL as F, MastercardLogo as G, MoneyInput as H, type MoneyInputProps as I, MpesaLogo as J, MtnMomoLogo as K, type LadderBudgets as L, MPESA_B2B as M, PAYOUT_METHODS as N, OTHER_MANUAL as O, PAYMENT_METHOD_LABELS as P, PAYSTACK as Q, PAY_SUPPLIER_METHODS as R, PayHeroLogo as S, PaymentLadder as T, type PaymentLadderProps as U, type PaymentOptions as V, type PaymentResult as W, PaystackLogo as X, type PaystackLogoProps as Y, type PollResult as Z, RECEIVE_METHODS as _, AIRTEL_MONEY_MANUAL as a, STORE_CREDIT as a0, type Scheduler as a1, type SettlementMethod as a2, SettlementModal as a3, type SettlementModalProps as a4, type SettlementMode as a5, type SettlementSubmitInput as a6, SplitPayMark as a7, TreasuryPaymentModal as a8, type TreasuryPaymentModalProps as a9, type UsableSettlementMethods as aa, type UsePaymentLadderArgs as ab, type UsePaymentOptionsArgs as ac, type UsePaymentOptionsResult as ad, VisaLogo as ae, WhatsAppLogo as af, createLadderRunner as ag, datetimeLocalToISO as ah, getPaymentMethodLabel as ai, isAccountFormValid as aj, isManualEntryStep as ak, ladderSteps as al, normalizePaymentOptions as am, nowDatetimeLocal as an, paymentOptionsUrl as ao, pollDelayMs as ap, showsManualStandalone as aq, usableSettlementMethods as ar, usePaymentLadder as as, usePaymentOptions as at, AccountForm as b, type AccountFormBankOption as c, type AccountFormProps as d, type AccountFormValue as e, type AccountType as f, AirtelMoneyLogo as g, BANK_TRANSFER as h, CARD_MANUAL as i, CASH as j, CHEQUE as k, CUSTOMER_ADVANCE as l, CardMark as m, CashMark as n, CurrencyChangeConfirmModal as o, type CurrencyChangeConfirmModalProps as p, type CurrencyChangeExampleRow as q, type LadderPhase as r, type LadderRunner as s, type LadderRunnerDeps as t, type LadderState as u, MPESA_B2C as v, MPESA_MANUAL as w, MPESA_MANUAL_STEP as x, MPESA_STK as y, MTN_MOMO as z };
