@@ -83,4 +83,43 @@ interface CountryEntry {
  */
 declare function listCountries(): CountryEntry[];
 
-export { type CountryEntry, CountrySelect, type CountrySelectProps, FlagIcon, type FlagIconProps, PhoneInputField, type PhoneInputFieldProps, countryName, isValidPhone, listCountries, repairPhoneNumber };
+/**
+ * Birthdays as the CRM keeps them (marketflow-api Contact): month and day, year optional.
+ * Every customer entry point (sign up, POS, treasury, ordering, CRM import) sends this shape,
+ * so the parsing and checks live here once and match the API's ParseBirthday/ValidateBirthday.
+ */
+interface Birthday {
+    month: number;
+    day: number;
+    /** Optional; many customers share only the day and month. */
+    year?: number;
+}
+/** Returns an error message, or null when the birthday is valid. 29 Feb is fine without a year. */
+declare function validateBirthday(b: Birthday, today?: Date): string | null;
+/**
+ * Reads "DD/MM", "DD/MM/YYYY", "YYYY-MM-DD", "MM-DD" or an ISO timestamp, as found in
+ * spreadsheets and imports. Returns null for blank or unreadable text.
+ */
+declare function parseBirthday(raw: string | null | undefined): Birthday | null;
+/** "DD/MM" or "DD/MM/YYYY", the way the API's display field reads. */
+declare function formatBirthday(b: Birthday | null | undefined): string;
+
+interface BirthdayInputProps {
+    value?: Birthday | null;
+    /** Called with null when the person clears the day or month. */
+    onChange: (value: Birthday | null) => void;
+    label?: string;
+    /** Shown under the fields, e.g. why the business asks. */
+    hint?: string;
+    /** Lets the year be entered (optional either way). Default true. */
+    withYear?: boolean;
+    disabled?: boolean;
+    className?: string;
+}
+/**
+ * Optional birthday: day and month selects plus an optional year, the shape the CRM stores.
+ * Used by every customer entry point so the field looks and validates the same everywhere.
+ */
+declare function BirthdayInput({ value, onChange, label, hint, withYear, disabled, className, }: BirthdayInputProps): react_jsx_runtime.JSX.Element;
+
+export { type Birthday, BirthdayInput, type BirthdayInputProps, type CountryEntry, CountrySelect, type CountrySelectProps, FlagIcon, type FlagIconProps, PhoneInputField, type PhoneInputFieldProps, countryName, formatBirthday, isValidPhone, listCountries, parseBirthday, repairPhoneNumber, validateBirthday };

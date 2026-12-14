@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, useLayoutEffect, useId, useCallback } from 'react';
+import { useState, useEffect, useMemo, useId, useRef, useLayoutEffect, useCallback } from 'react';
 import PhoneInput, { isValidPhoneNumber, parsePhoneNumber, getCountries } from 'react-phone-number-input';
 import { jsx, jsxs } from 'react/jsx-runtime';
 import { X, ChevronsUpDown, Search, Loader2, Plus, Check } from 'lucide-react';
@@ -600,6 +600,124 @@ function CountrySelect({
   );
 }
 
-export { CountrySelect, FlagIcon, PhoneInputField, countryName, isValidPhone, listCountries, repairPhoneNumber };
+// src/components/contact/birthday.ts
+var DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+function isLeap(y) {
+  return y % 4 === 0 && y % 100 !== 0 || y % 400 === 0;
+}
+function validateBirthday(b, today = /* @__PURE__ */ new Date()) {
+  if (!Number.isInteger(b.month) || b.month < 1 || b.month > 12) return "Choose a month";
+  const max = DAYS_IN_MONTH[b.month - 1];
+  if (!Number.isInteger(b.day) || b.day < 1 || b.day > max) return "Choose a valid day for that month";
+  if (b.year !== void 0 && b.year !== 0) {
+    if (!Number.isInteger(b.year) || b.year < 1900) return "Enter a year from 1900";
+    if (b.month === 2 && b.day === 29 && !isLeap(b.year)) return `${b.year} has no 29 February`;
+    if (new Date(b.year, b.month - 1, b.day) > today) return "A birthday cannot be in the future";
+  }
+  return null;
+}
+function parseBirthday(raw) {
+  const s = (raw ?? "").trim();
+  if (!s) return null;
+  let m = /^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{4}))?$/.exec(s);
+  if (m) {
+    const b = { day: +m[1], month: +m[2], ...m[3] ? { year: +m[3] } : {} };
+    return validateBirthday(b) ? null : b;
+  }
+  m = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?$/.exec(s);
+  if (m) {
+    const b = { year: +m[1], month: +m[2], day: +m[3] };
+    return validateBirthday(b) ? null : b;
+  }
+  m = /^(\d{1,2})-(\d{1,2})$/.exec(s);
+  if (m) {
+    const b = { month: +m[1], day: +m[2] };
+    return validateBirthday(b) ? null : b;
+  }
+  return null;
+}
+function formatBirthday(b) {
+  if (!b) return "";
+  const dd = String(b.day).padStart(2, "0");
+  const mm = String(b.month).padStart(2, "0");
+  return b.year ? `${dd}/${mm}/${b.year}` : `${dd}/${mm}`;
+}
+var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+var fieldClass = "h-10 rounded-md border border-input bg-background px-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50";
+function BirthdayInput({
+  value,
+  onChange,
+  label = "Birthday (optional)",
+  hint = "So we can send you a birthday greeting. The year is optional.",
+  withYear = true,
+  disabled,
+  className
+}) {
+  const id = useId();
+  const day = value?.day ?? 0;
+  const month = value?.month ?? 0;
+  const year = value?.year;
+  const emit = (next) => {
+    if (!next.day || !next.month) {
+      onChange(next.day || next.month ? { day: next.day, month: next.month, year: next.year } : null);
+      return;
+    }
+    onChange({ day: next.day, month: next.month, ...next.year ? { year: next.year } : {} });
+  };
+  const error = day && month ? validateBirthday({ day, month, year }) : null;
+  return /* @__PURE__ */ jsxs("div", { className, children: [
+    /* @__PURE__ */ jsx("label", { htmlFor: `${id}-day`, className: "mb-1 block text-sm font-medium", children: label }),
+    /* @__PURE__ */ jsxs("div", { className: "flex gap-2", children: [
+      /* @__PURE__ */ jsxs(
+        "select",
+        {
+          id: `${id}-day`,
+          "aria-label": "Day",
+          className: fieldClass,
+          value: day || "",
+          disabled,
+          onChange: (e) => emit({ day: Number(e.target.value) || 0, month, year }),
+          children: [
+            /* @__PURE__ */ jsx("option", { value: "", children: "Day" }),
+            Array.from({ length: 31 }, (_, i) => i + 1).map((d) => /* @__PURE__ */ jsx("option", { value: d, children: d }, d))
+          ]
+        }
+      ),
+      /* @__PURE__ */ jsxs(
+        "select",
+        {
+          "aria-label": "Month",
+          className: `${fieldClass} flex-1`,
+          value: month || "",
+          disabled,
+          onChange: (e) => emit({ day, month: Number(e.target.value) || 0, year }),
+          children: [
+            /* @__PURE__ */ jsx("option", { value: "", children: "Month" }),
+            MONTHS.map((m, i) => /* @__PURE__ */ jsx("option", { value: i + 1, children: m }, m))
+          ]
+        }
+      ),
+      withYear && /* @__PURE__ */ jsx(
+        "input",
+        {
+          "aria-label": "Year (optional)",
+          className: `${fieldClass} w-24`,
+          inputMode: "numeric",
+          placeholder: "Year",
+          maxLength: 4,
+          value: year ? String(year) : "",
+          disabled,
+          onChange: (e) => {
+            const digits = e.target.value.replace(/\D/g, "").slice(0, 4);
+            emit({ day, month, year: digits.length === 4 ? Number(digits) : void 0 });
+          }
+        }
+      )
+    ] }),
+    error ? /* @__PURE__ */ jsx("p", { className: "mt-1 text-xs text-destructive", role: "alert", children: error }) : hint ? /* @__PURE__ */ jsx("p", { className: "mt-1 text-xs text-muted-foreground", children: hint }) : null
+  ] });
+}
+
+export { BirthdayInput, CountrySelect, FlagIcon, PhoneInputField, countryName, formatBirthday, isValidPhone, listCountries, parseBirthday, repairPhoneNumber, validateBirthday };
 //# sourceMappingURL=index.js.map
 //# sourceMappingURL=index.js.map
