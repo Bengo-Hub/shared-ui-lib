@@ -152,6 +152,11 @@
       "types": "./dist/components/masked-value/index.d.ts",
       "import": "./dist/components/masked-value/index.js",
       "require": "./dist/components/masked-value/index.cjs"
+    },
+    "./signature": {
+      "types": "./dist/components/signature/index.d.ts",
+      "import": "./dist/components/signature/index.js",
+      "require": "./dist/components/signature/index.cjs"
     }
   },
   "sideEffects": [

@@ -31,6 +31,7 @@ export default defineConfig({
     "src/components/search/query.ts",
     "src/components/format/index.ts",
     "src/components/masked-value/index.ts",
+    "src/components/signature/index.ts",
   ],
   format: ["esm", "cjs"],
   dts: true,

@@ -247,3 +247,19 @@ export {
   type MobileBottomNavProps,
   type MobileNavTab,
 } from './components/navigation';
+// Signature: the pad and the auth-api calls need nothing extra, so they are on this barrel.
+// useMySignature, SavedSignatureField and SignatureRequestPrompt use @tanstack/react-query (an
+// optional peer), so they are only on '@bengo-hub/shared-ui-lib/signature'. That keeps the
+// react-query import out of apps that use this barrel without it.
+export { SignaturePad, type SignaturePadHandle, type SignaturePadProps } from './components/signature/signature-pad';
+export {
+  SIGNATURE_API_PATHS,
+  SignatureApiError,
+  fetchMySignatureMeta,
+  fetchMySignatureImage,
+  saveMySignature,
+  deleteMySignature,
+  type SignatureApiConfig,
+  type SignatureMeta,
+} from './components/signature/signature-api';
+export { imageFileToPngDataUrl } from './components/signature/signature-image';
