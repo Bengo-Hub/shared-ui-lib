@@ -17,6 +17,7 @@ export { DEFAULT_TIME_ZONE, DateFormatOptions, DateInput, applyUserTimeZone, for
 export { MobileBottomNav, MobileBottomNavProps, MobileNavTab, ThemeToggleButton, ThemeToggleButtonProps } from './components/navigation/index.cjs';
 export { A as AppSidebar, a as AppSidebarBrand, b as AppSidebarGroup, c as AppSidebarItem, d as AppSidebarLabels, e as AppSidebarLinkComponent, f as AppSidebarMenuButton, g as AppSidebarMenuButtonProps, h as AppSidebarProps, i as AppSidebarUser } from './app-sidebar-lUM2d1LE.cjs';
 export { T as TenantLogo, a as TenantLogoProps, b as TenantLogoSize } from './tenant-logo-BKl0CD8r.cjs';
+export { S as SIGNATURE_API_PATHS, a as SignatureApiConfig, b as SignatureApiError, c as SignatureMeta, d as SignaturePad, e as SignaturePadHandle, f as SignaturePadProps, g as deleteMySignature, h as fetchMySignatureImage, i as fetchMySignatureMeta, j as imageFileToPngDataUrl, s as saveMySignature } from './signature-image-BMVukKxN.cjs';
 import 'react';
 import './debounce-BEP6JASM.cjs';
 import '@tiptap/core';

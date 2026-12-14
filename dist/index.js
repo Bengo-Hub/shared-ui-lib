@@ -1,7 +1,7 @@
-import { useState, useRef, useMemo, useCallback, useEffect, useId, useLayoutEffect, useSyncExternalStore } from 'react';
+import { forwardRef, useRef, useState, useEffect, useCallback, useImperativeHandle, useMemo, useId, useLayoutEffect, useSyncExternalStore } from 'react';
 import { jsxs, jsx, Fragment } from 'react/jsx-runtime';
 import { createPortal } from 'react-dom';
-import { WifiOff, RefreshCw, CheckCircle2, X, ChevronsUpDown, Search, Loader2, Plus, Check, Columns3, Minus, ArrowUp, ArrowDown, ArrowUpDown, Filter, ChevronLeft, ChevronRight, FileDown, Printer, Cookie, Undo2, Redo2, Type, Bold, Italic, Underline, Baseline, Highlighter, AlignLeft, AlignCenter, AlignRight, ListOrdered, List, Quote, Strikethrough, Link2, ImagePlus, RemoveFormatting, Heading2, Heading3, Link2Off, AlertTriangle, Inbox, ChevronDown } from 'lucide-react';
+import { Undo2, Eraser, WifiOff, RefreshCw, CheckCircle2, X, ChevronsUpDown, Search, Loader2, Plus, Check, Columns3, Minus, ArrowUp, ArrowDown, ArrowUpDown, Filter, ChevronLeft, ChevronRight, FileDown, Printer, Cookie, Redo2, Type, Bold, Italic, Underline, Baseline, Highlighter, AlignLeft, AlignCenter, AlignRight, ListOrdered, List, Quote, Strikethrough, Link2, ImagePlus, RemoveFormatting, Heading2, Heading3, Link2Off, AlertTriangle, Inbox, ChevronDown } from 'lucide-react';
 import Highlight from '@tiptap/extension-highlight';
 import Link from '@tiptap/extension-link';
 import Mention from '@tiptap/extension-mention';
@@ -10,7 +10,7 @@ import { TextStyle, Color, FontSize } from '@tiptap/extension-text-style';
 import { Placeholder } from '@tiptap/extensions';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import Image from '@tiptap/extension-image';
+import Image2 from '@tiptap/extension-image';
 
 // src/components/auth/sso-login-modal.tsx
 function SSOLoginModal({
@@ -3460,7 +3460,7 @@ function serviceFullName(tenantName, service, fallback, custom) {
   return business ? `${business} ${service}` : service;
 }
 function createDataImage(names) {
-  return Image.extend({
+  return Image2.extend({
     addAttributes() {
       const base = this.parent?.() ?? {};
       const extra = Object.fromEntries(
@@ -6137,7 +6137,329 @@ var ChevronDownIcon = ({ className }) => /* @__PURE__ */ jsx(Svg, { className, c
 var ChevronsIcon = ({ className }) => /* @__PURE__ */ jsx(Svg, { className, children: /* @__PURE__ */ jsx("path", { d: "m11 17-5-5 5-5M18 17l-5-5 5-5" }) });
 var LogOutIcon = ({ className }) => /* @__PURE__ */ jsx(Svg, { className, children: /* @__PURE__ */ jsx("path", { d: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" }) });
 var DotIcon = ({ className }) => /* @__PURE__ */ jsx(Svg, { className, children: /* @__PURE__ */ jsx("circle", { cx: "12", cy: "12", r: "3" }) });
+var MIN_WIDTH = 0.8;
+var MAX_WIDTH = 3;
+var TRIM_PADDING = 8;
+function widthFor(e) {
+  if (e.pointerType === "pen" && e.pressure > 0) {
+    return MIN_WIDTH + (MAX_WIDTH - MIN_WIDTH) * Math.min(1, e.pressure);
+  }
+  return 2;
+}
+function drawStroke(ctx, stroke, color) {
+  if (!stroke.length) return;
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  if (stroke.length === 1) {
+    const p = stroke[0];
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.w / 2, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+  for (let i = 1; i < stroke.length; i++) {
+    const prev = stroke[i - 1];
+    const cur = stroke[i];
+    const before = i > 1 ? stroke[i - 2] : prev;
+    const startX = (before.x + prev.x) / 2;
+    const startY = (before.y + prev.y) / 2;
+    const endX = (prev.x + cur.x) / 2;
+    const endY = (prev.y + cur.y) / 2;
+    ctx.lineWidth = (prev.w + cur.w) / 2;
+    ctx.beginPath();
+    ctx.moveTo(i > 1 ? startX : prev.x, i > 1 ? startY : prev.y);
+    ctx.quadraticCurveTo(prev.x, prev.y, i === stroke.length - 1 ? cur.x : endX, i === stroke.length - 1 ? cur.y : endY);
+    ctx.stroke();
+  }
+}
+function exportTrimmed(strokes, color) {
+  if (typeof document === "undefined") return null;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const stroke of strokes) {
+    for (const p of stroke) {
+      const r = p.w / 2;
+      minX = Math.min(minX, p.x - r);
+      minY = Math.min(minY, p.y - r);
+      maxX = Math.max(maxX, p.x + r);
+      maxY = Math.max(maxY, p.y + r);
+    }
+  }
+  if (!Number.isFinite(minX)) return null;
+  const scale = Math.max(2, typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1);
+  const left = minX - TRIM_PADDING;
+  const top = minY - TRIM_PADDING;
+  const width = maxX - minX + TRIM_PADDING * 2;
+  const height = maxY - minY + TRIM_PADDING * 2;
+  const out = document.createElement("canvas");
+  out.width = Math.max(1, Math.ceil(width * scale));
+  out.height = Math.max(1, Math.ceil(height * scale));
+  const ctx = out.getContext("2d");
+  if (!ctx) return null;
+  ctx.scale(scale, scale);
+  ctx.translate(-left, -top);
+  for (const stroke of strokes) drawStroke(ctx, stroke, color);
+  return out.toDataURL("image/png");
+}
+var SignaturePad = forwardRef(function SignaturePad2({
+  label = "Signature",
+  disabled = false,
+  height = 180,
+  penColor = "#0f172a",
+  showControls = true,
+  placeholder = "Sign above the line",
+  className,
+  onChange
+}, ref) {
+  const canvasRef = useRef(null);
+  const strokesRef = useRef([]);
+  const activeRef = useRef(null);
+  const onChangeRef = useRef(onChange);
+  const [empty, setEmpty] = useState(true);
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+  const redraw = useCallback(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    const ratio = Math.max(window.devicePixelRatio || 1, 1);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, canvas.width / ratio, canvas.height / ratio);
+    for (const stroke of strokesRef.current) drawStroke(ctx, stroke, penColor);
+  }, [penColor]);
+  const resize = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ratio = Math.max(window.devicePixelRatio || 1, 1);
+    const w = Math.round(canvas.offsetWidth * ratio);
+    const h = Math.round(canvas.offsetHeight * ratio);
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    redraw();
+  }, [redraw]);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    resize();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", resize);
+      return () => window.removeEventListener("resize", resize);
+    }
+    const observer = new ResizeObserver(() => resize());
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [resize]);
+  const emit = useCallback(() => {
+    const isEmpty = strokesRef.current.length === 0;
+    setEmpty(isEmpty);
+    onChangeRef.current?.(isEmpty ? null : exportTrimmed(strokesRef.current, penColor));
+  }, [penColor]);
+  const pointFrom = (e) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top, w: widthFor(e) };
+  };
+  const handlePointerDown = (e) => {
+    if (disabled || activeRef.current) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    e.preventDefault();
+    const p = pointFrom(e);
+    if (!p) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const stroke = [p];
+    activeRef.current = { id: e.pointerId, stroke };
+    strokesRef.current = [...strokesRef.current, stroke];
+    redraw();
+  };
+  const handlePointerMove = (e) => {
+    const active = activeRef.current;
+    if (!active || active.id !== e.pointerId) return;
+    e.preventDefault();
+    const native = e.nativeEvent;
+    const events = typeof native.getCoalescedEvents === "function" ? native.getCoalescedEvents() : [];
+    for (const ev of events.length ? events : [native]) {
+      const p = pointFrom(ev);
+      if (p) active.stroke.push(p);
+    }
+    const ctx = canvasRef.current?.getContext("2d");
+    if (!ctx) return;
+    drawStroke(ctx, active.stroke.slice(-(events.length || 1) - 2), penColor);
+  };
+  const finishStroke = (e) => {
+    const active = activeRef.current;
+    if (!active || active.id !== e.pointerId) return;
+    activeRef.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    redraw();
+    emit();
+  };
+  const clear = useCallback(() => {
+    strokesRef.current = [];
+    activeRef.current = null;
+    redraw();
+    emit();
+  }, [redraw, emit]);
+  const undo = useCallback(() => {
+    if (!strokesRef.current.length) return;
+    strokesRef.current = strokesRef.current.slice(0, -1);
+    redraw();
+    emit();
+  }, [redraw, emit]);
+  useImperativeHandle(
+    ref,
+    () => ({
+      clear,
+      undo,
+      isEmpty: () => strokesRef.current.length === 0,
+      toDataURL: () => strokesRef.current.length ? exportTrimmed(strokesRef.current, penColor) : null
+    }),
+    [clear, undo, penColor]
+  );
+  const buttonClass = "inline-flex items-center gap-1 rounded-md border border-input bg-background px-2.5 py-1 text-xs font-medium hover:bg-accent disabled:pointer-events-none disabled:opacity-50";
+  return /* @__PURE__ */ jsxs("div", { className: className ?? "space-y-2", children: [
+    /* @__PURE__ */ jsxs(
+      "div",
+      {
+        className: `relative rounded-md border border-dashed border-gray-300 bg-white ${disabled ? "cursor-not-allowed opacity-60" : ""}`,
+        children: [
+          /* @__PURE__ */ jsx(
+            "canvas",
+            {
+              ref: canvasRef,
+              role: "img",
+              "aria-label": `${label}. Sign with a mouse, finger or stylus.`,
+              "aria-disabled": disabled,
+              className: "block w-full touch-none select-none",
+              style: { height, cursor: disabled ? "not-allowed" : "crosshair" },
+              onPointerDown: handlePointerDown,
+              onPointerMove: handlePointerMove,
+              onPointerUp: finishStroke,
+              onPointerCancel: finishStroke,
+              onLostPointerCapture: finishStroke
+            }
+          ),
+          /* @__PURE__ */ jsx("div", { className: "pointer-events-none absolute inset-x-6 bottom-8 border-b border-gray-200" }),
+          empty && /* @__PURE__ */ jsx("span", { className: "pointer-events-none absolute inset-x-0 bottom-3 text-center text-xs text-gray-400", children: placeholder })
+        ]
+      }
+    ),
+    showControls && /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-end gap-2", children: [
+      /* @__PURE__ */ jsxs("button", { type: "button", className: buttonClass, onClick: undo, disabled: disabled || empty, children: [
+        /* @__PURE__ */ jsx(Undo2, { className: "h-3.5 w-3.5", "aria-hidden": true }),
+        "Undo"
+      ] }),
+      /* @__PURE__ */ jsxs("button", { type: "button", className: buttonClass, onClick: clear, disabled: disabled || empty, children: [
+        /* @__PURE__ */ jsx(Eraser, { className: "h-3.5 w-3.5", "aria-hidden": true }),
+        "Clear"
+      ] })
+    ] })
+  ] });
+});
 
-export { AIRTEL_MONEY, AIRTEL_MONEY_MANUAL, AccountForm, AirtelMoneyLogo, AppSidebar, AppSidebarMenuButton, BANK, BANK_TRANSFER, BulkActionBar, CARD, CARD_MANUAL, CASH, CHEQUE, CURRENCY_META, CUSTOMER_ADVANCE, CardMark, CashMark, Checkbox, ColumnVisibilityButton, CookieNotice, CurrencyChangeConfirmModal, DEFAULT_LADDER_BUDGETS, DEFAULT_TIME_ZONE, DataTable, EMPTY_ACCOUNT_FORM, FunnelFilter, ImagePreview, LegalLinks, MEDIA_IMAGE_WIDTHS, MPESA_B2B, MPESA_B2C, MPESA_MANUAL, MPESA_MANUAL_STEP, MPESA_STK, MTN_MOMO, MTN_MOMO_MANUAL, MediaImage, MobileBottomNav, MoneyInput, MpesaLogo, MtnMomoLogo, OTHER_MANUAL, OfflineBar, OfflineSyncBanner, PAYMENT_METHOD_LABELS, PAYOUT_METHODS, PAYSTACK, PAY_SUPPLIER_METHODS, PLATFORM_LEGAL_ENTITY, PayHeroLogo, PaymentLadder, PaystackLogo, PdfPreview, PoweredByBadge, PwaUpdater, RECEIVE_METHODS, RichText, RichTextEditor, SETTLE_CREDIT_SALE_METHODS, SSOLoginModal, STORE_CREDIT, SUPPORTED_CURRENCIES, SearchableCombobox, SettlementModal, SortButton, SplitPayMark, SupplierForm, SyncedConfirmation, TableFooter, TenantLogo, ThemeToggleButton, TrackingIframeModal, TreasuryPaymentModal, applyUserTimeZone, createLadderRunner, decimalPlacesFor, exportRowsAsCsv, formatCompactCurrency, formatCurrency, formatDate, formatDateTime, formatMoneyInputValue, formatMoneyText, formatTime, getActiveTimeZone, getPaymentMethodLabel, imageSrcSet, isAccountFormValid, isManualEntryStep, isTransformableImage, isValidTimeZone, ladderSteps, legalUrls, mediaImageLoader, mediaImageLoaderFor, normalizeCurrency, normalizePaymentOptions, openCookieSettings, parseMoneyInput, paymentOptionsUrl, pollDelayMs, registerServiceWorker, resolveTimeZone, roundMoney, serviceAppName, serviceBrandingEntry, serviceBrandingMap, serviceFullName, serviceShortName, setActiveTimeZone, showsManualStandalone, snapImageWidth, subscribeTimeZone, tenantBrandWord, toUserZone, transformImageUrl, usableSettlementMethods, useCookieConsent, useCookieConsentState, useDocumentPreview, useImagePreview, useOfflineSync, useOnlineStatus, usePaymentLadder, usePaymentOptions, useUserTimeZone };
+// src/components/signature/signature-api.ts
+var SIGNATURE_API_PATHS = {
+  /** GET meta, PUT `{ signature_data_url }`, DELETE. */
+  me: "/api/v1/auth/me/signature",
+  /** GET the PNG (private, ETag = version). */
+  meImage: "/api/v1/auth/me/signature/image"
+};
+var SignatureApiError = class extends Error {
+  constructor(status, message) {
+    super(message);
+    this.name = "SignatureApiError";
+    this.status = status;
+  }
+};
+function joinUrl(base, path) {
+  return `${base.replace(/\/+$/, "")}${path}`;
+}
+async function request(config, path, init = {}) {
+  const token = await config.getAccessToken();
+  if (!token) throw new SignatureApiError(401, "Not signed in");
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", `Bearer ${token}`);
+  const res = await fetch(joinUrl(config.authApiBase, path), { ...init, headers });
+  if (!res.ok) {
+    let message = `Request failed (${res.status})`;
+    try {
+      const body = await res.clone().json();
+      message = body.message || body.error || message;
+    } catch {
+    }
+    throw new SignatureApiError(res.status, message);
+  }
+  return res;
+}
+async function fetchMySignatureMeta(config) {
+  const res = await request(config, SIGNATURE_API_PATHS.me, {
+    headers: { Accept: "application/json" },
+    cache: "no-store"
+  });
+  const body = await res.json();
+  const meta = body.data ?? body;
+  return {
+    exists: !!meta.exists,
+    version: meta.version || void 0,
+    updated_at: meta.updated_at || void 0
+  };
+}
+async function fetchMySignatureImage(config, version) {
+  const path = version ? `${SIGNATURE_API_PATHS.meImage}?v=${encodeURIComponent(version)}` : SIGNATURE_API_PATHS.meImage;
+  const res = await request(config, path, { headers: { Accept: "image/png" } });
+  return res.blob();
+}
+async function saveMySignature(config, signatureDataUrl) {
+  await request(config, SIGNATURE_API_PATHS.me, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ signature_data_url: signatureDataUrl })
+  });
+}
+async function deleteMySignature(config) {
+  await request(config, SIGNATURE_API_PATHS.me, { method: "DELETE" });
+}
+
+// src/components/signature/signature-image.ts
+var SIGNATURE_MAX_SIDE = 1200;
+var SIGNATURE_MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+async function imageFileToPngDataUrl(file) {
+  if (!/^image\/(png|jpeg)$/.test(file.type)) {
+    throw new Error("Pick a PNG or JPG image");
+  }
+  if (file.size > SIGNATURE_MAX_UPLOAD_BYTES) {
+    throw new Error("The image is larger than 5 MB");
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("The image could not be read"));
+      el.src = url;
+    });
+    const scale = Math.min(1, SIGNATURE_MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("The image could not be read");
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/png");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export { AIRTEL_MONEY, AIRTEL_MONEY_MANUAL, AccountForm, AirtelMoneyLogo, AppSidebar, AppSidebarMenuButton, BANK, BANK_TRANSFER, BulkActionBar, CARD, CARD_MANUAL, CASH, CHEQUE, CURRENCY_META, CUSTOMER_ADVANCE, CardMark, CashMark, Checkbox, ColumnVisibilityButton, CookieNotice, CurrencyChangeConfirmModal, DEFAULT_LADDER_BUDGETS, DEFAULT_TIME_ZONE, DataTable, EMPTY_ACCOUNT_FORM, FunnelFilter, ImagePreview, LegalLinks, MEDIA_IMAGE_WIDTHS, MPESA_B2B, MPESA_B2C, MPESA_MANUAL, MPESA_MANUAL_STEP, MPESA_STK, MTN_MOMO, MTN_MOMO_MANUAL, MediaImage, MobileBottomNav, MoneyInput, MpesaLogo, MtnMomoLogo, OTHER_MANUAL, OfflineBar, OfflineSyncBanner, PAYMENT_METHOD_LABELS, PAYOUT_METHODS, PAYSTACK, PAY_SUPPLIER_METHODS, PLATFORM_LEGAL_ENTITY, PayHeroLogo, PaymentLadder, PaystackLogo, PdfPreview, PoweredByBadge, PwaUpdater, RECEIVE_METHODS, RichText, RichTextEditor, SETTLE_CREDIT_SALE_METHODS, SIGNATURE_API_PATHS, SSOLoginModal, STORE_CREDIT, SUPPORTED_CURRENCIES, SearchableCombobox, SettlementModal, SignatureApiError, SignaturePad, SortButton, SplitPayMark, SupplierForm, SyncedConfirmation, TableFooter, TenantLogo, ThemeToggleButton, TrackingIframeModal, TreasuryPaymentModal, applyUserTimeZone, createLadderRunner, decimalPlacesFor, deleteMySignature, exportRowsAsCsv, fetchMySignatureImage, fetchMySignatureMeta, formatCompactCurrency, formatCurrency, formatDate, formatDateTime, formatMoneyInputValue, formatMoneyText, formatTime, getActiveTimeZone, getPaymentMethodLabel, imageFileToPngDataUrl, imageSrcSet, isAccountFormValid, isManualEntryStep, isTransformableImage, isValidTimeZone, ladderSteps, legalUrls, mediaImageLoader, mediaImageLoaderFor, normalizeCurrency, normalizePaymentOptions, openCookieSettings, parseMoneyInput, paymentOptionsUrl, pollDelayMs, registerServiceWorker, resolveTimeZone, roundMoney, saveMySignature, serviceAppName, serviceBrandingEntry, serviceBrandingMap, serviceFullName, serviceShortName, setActiveTimeZone, showsManualStandalone, snapImageWidth, subscribeTimeZone, tenantBrandWord, toUserZone, transformImageUrl, usableSettlementMethods, useCookieConsent, useCookieConsentState, useDocumentPreview, useImagePreview, useOfflineSync, useOnlineStatus, usePaymentLadder, usePaymentOptions, useUserTimeZone };
 //# sourceMappingURL=index.js.map
 //# sourceMappingURL=index.js.map
