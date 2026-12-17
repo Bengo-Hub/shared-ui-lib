@@ -1,5 +1,5 @@
 import * as react from 'react';
-import { ReactNode, CSSProperties } from 'react';
+import { ReactNode } from 'react';
 import * as react_jsx_runtime from 'react/jsx-runtime';
 
 interface PaymentResult {
@@ -406,28 +406,6 @@ declare const PAYMENT_METHOD_LABELS: Record<string, string>;
  */
 declare function getPaymentMethodLabel(method: string | null | undefined, providerNameOrLabel?: string | null): string;
 
-interface LogoProps {
-    className?: string;
-    style?: CSSProperties;
-    title?: string;
-}
-declare function VisaLogo({ className, style, title }: LogoProps): react_jsx_runtime.JSX.Element;
-declare function MastercardLogo({ className, style, title }: LogoProps): react_jsx_runtime.JSX.Element;
-declare function WhatsAppLogo({ className, style, title }: LogoProps): react_jsx_runtime.JSX.Element;
-declare function AirtelMoneyLogo({ className, style, title }: LogoProps): react_jsx_runtime.JSX.Element;
-declare function MtnMomoLogo({ className, style, title }: LogoProps): react_jsx_runtime.JSX.Element;
-declare function MpesaLogo({ className, style, title }: LogoProps): react_jsx_runtime.JSX.Element;
-interface PaystackLogoProps extends LogoProps {
-    /** Include the "paystack" wordmark beside the mark (default: the mark alone). */
-    wordmark?: boolean;
-}
-declare function PaystackLogo({ className, style, title, wordmark }: PaystackLogoProps): react_jsx_runtime.JSX.Element;
-declare function CashMark({ className, style, title }: LogoProps): react_jsx_runtime.JSX.Element;
-declare function CardMark({ className, style, title }: LogoProps): react_jsx_runtime.JSX.Element;
-/** Multiple Pay: one bill split into parts, each paid with its own tender. */
-declare function SplitPayMark({ className, style, title }: LogoProps): react_jsx_runtime.JSX.Element;
-declare function PayHeroLogo({ className, style, title }: LogoProps): react_jsx_runtime.JSX.Element;
-
 interface CurrencyChangeExampleRow {
     label: string;
     originalAmount: number;
@@ -498,4 +476,4 @@ declare function AccountForm({ value, onChange, currencies, currencyLabel, banks
  *  button on this rather than each consumer re-deriving the same per-type rule. */
 declare function isAccountFormValid(value: AccountFormValue): boolean;
 
-export { SETTLE_CREDIT_SALE_METHODS as $, AIRTEL_MONEY as A, BANK as B, CARD as C, DEFAULT_LADDER_BUDGETS as D, EMPTY_ACCOUNT_FORM as E, MTN_MOMO_MANUAL as F, MastercardLogo as G, MoneyInput as H, type MoneyInputProps as I, MpesaLogo as J, MtnMomoLogo as K, type LadderBudgets as L, MPESA_B2B as M, PAYOUT_METHODS as N, OTHER_MANUAL as O, PAYMENT_METHOD_LABELS as P, PAYSTACK as Q, PAY_SUPPLIER_METHODS as R, PayHeroLogo as S, PaymentLadder as T, type PaymentLadderProps as U, type PaymentOptions as V, type PaymentResult as W, PaystackLogo as X, type PaystackLogoProps as Y, type PollResult as Z, RECEIVE_METHODS as _, AIRTEL_MONEY_MANUAL as a, STORE_CREDIT as a0, type Scheduler as a1, type SettlementMethod as a2, SettlementModal as a3, type SettlementModalProps as a4, type SettlementMode as a5, type SettlementSubmitInput as a6, SplitPayMark as a7, TreasuryPaymentModal as a8, type TreasuryPaymentModalProps as a9, type UsableSettlementMethods as aa, type UsePaymentLadderArgs as ab, type UsePaymentOptionsArgs as ac, type UsePaymentOptionsResult as ad, VisaLogo as ae, WhatsAppLogo as af, createLadderRunner as ag, datetimeLocalToISO as ah, getPaymentMethodLabel as ai, isAccountFormValid as aj, isManualEntryStep as ak, ladderSteps as al, normalizePaymentOptions as am, nowDatetimeLocal as an, paymentOptionsUrl as ao, pollDelayMs as ap, showsManualStandalone as aq, usableSettlementMethods as ar, usePaymentLadder as as, usePaymentOptions as at, AccountForm as b, type AccountFormBankOption as c, type AccountFormProps as d, type AccountFormValue as e, type AccountType as f, AirtelMoneyLogo as g, BANK_TRANSFER as h, CARD_MANUAL as i, CASH as j, CHEQUE as k, CUSTOMER_ADVANCE as l, CardMark as m, CashMark as n, CurrencyChangeConfirmModal as o, type CurrencyChangeConfirmModalProps as p, type CurrencyChangeExampleRow as q, type LadderPhase as r, type LadderRunner as s, type LadderRunnerDeps as t, type LadderState as u, MPESA_B2C as v, MPESA_MANUAL as w, MPESA_MANUAL_STEP as x, MPESA_STK as y, MTN_MOMO as z };
+export { type TreasuryPaymentModalProps as $, AIRTEL_MONEY as A, BANK as B, CARD as C, DEFAULT_LADDER_BUDGETS as D, EMPTY_ACCOUNT_FORM as E, PAYOUT_METHODS as F, PAYSTACK as G, PAY_SUPPLIER_METHODS as H, PaymentLadder as I, type PaymentLadderProps as J, type PaymentOptions as K, type LadderBudgets as L, MPESA_B2B as M, type PaymentResult as N, OTHER_MANUAL as O, PAYMENT_METHOD_LABELS as P, type PollResult as Q, RECEIVE_METHODS as R, SETTLE_CREDIT_SALE_METHODS as S, STORE_CREDIT as T, type Scheduler as U, type SettlementMethod as V, SettlementModal as W, type SettlementModalProps as X, type SettlementMode as Y, type SettlementSubmitInput as Z, TreasuryPaymentModal as _, AIRTEL_MONEY_MANUAL as a, type UsableSettlementMethods as a0, type UsePaymentLadderArgs as a1, type UsePaymentOptionsArgs as a2, type UsePaymentOptionsResult as a3, createLadderRunner as a4, datetimeLocalToISO as a5, getPaymentMethodLabel as a6, isAccountFormValid as a7, isManualEntryStep as a8, ladderSteps as a9, normalizePaymentOptions as aa, nowDatetimeLocal as ab, paymentOptionsUrl as ac, pollDelayMs as ad, showsManualStandalone as ae, usableSettlementMethods as af, usePaymentLadder as ag, usePaymentOptions as ah, AccountForm as b, type AccountFormBankOption as c, type AccountFormProps as d, type AccountFormValue as e, type AccountType as f, BANK_TRANSFER as g, CARD_MANUAL as h, CASH as i, CHEQUE as j, CUSTOMER_ADVANCE as k, CurrencyChangeConfirmModal as l, type CurrencyChangeConfirmModalProps as m, type CurrencyChangeExampleRow as n, type LadderPhase as o, type LadderRunner as p, type LadderRunnerDeps as q, type LadderState as r, MPESA_B2C as s, MPESA_MANUAL as t, MPESA_MANUAL_STEP as u, MPESA_STK as v, MTN_MOMO as w, MTN_MOMO_MANUAL as x, MoneyInput as y, type MoneyInputProps as z };

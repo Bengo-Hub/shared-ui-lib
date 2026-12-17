@@ -23,7 +23,7 @@
  */
 import type { CSSProperties } from 'react';
 
-interface LogoProps {
+export interface LogoProps {
   className?: string;
   style?: CSSProperties;
   title?: string;
