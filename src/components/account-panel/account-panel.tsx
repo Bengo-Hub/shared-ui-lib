@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { LogOut, X } from 'lucide-react';
+import { OrgSwitcher, type OrgSwitcherProps } from './org-switcher';
 
 /**
  * Right-side slide-over account panel — the piece missing from every *-ui's
@@ -38,6 +39,11 @@ export interface AccountPanelProps {
   links?: AccountPanelLink[];
   /** Host-specific content (plan/subscription info, storage bar, app switcher…). */
   children?: React.ReactNode;
+  /**
+   * Organisation switcher settings. Shown only when two or more of the person's organisations
+   * have this app's service; omit it in an app that serves a single organisation.
+   */
+  orgSwitcher?: OrgSwitcherProps;
 }
 
 function initials(name: string, email: string): string {
@@ -46,7 +52,7 @@ function initials(name: string, email: string): string {
   return (parts.length > 1 ? parts[0][0] + parts[1][0] : source.slice(0, 2)).toUpperCase();
 }
 
-export function AccountPanel({ open, onClose, user, onSignOut, links, children }: AccountPanelProps) {
+export function AccountPanel({ open, onClose, user, onSignOut, links, children, orgSwitcher }: AccountPanelProps) {
   // Stay mounted through the close transition (unmounting immediately on
   // `open=false` would cut off the slide-out/fade-out animation), then drop
   // out of the DOM once it finishes via onTransitionEnd below.
@@ -101,6 +107,8 @@ export function AccountPanel({ open, onClose, user, onSignOut, links, children }
           <p className="text-base font-semibold text-foreground">{user.name}</p>
           <p className="text-sm text-muted-foreground">{user.email}</p>
         </div>
+
+        {orgSwitcher && <OrgSwitcher {...orgSwitcher} className="border-t border-border px-4 py-4" />}
 
         {children && <div className="border-t border-border px-4 py-4">{children}</div>}
 

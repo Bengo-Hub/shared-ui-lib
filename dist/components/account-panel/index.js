@@ -1,15 +1,105 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { X, LogOut } from 'lucide-react';
-import { jsx, jsxs } from 'react/jsx-runtime';
+import { Building2, Check, Loader2, X, LogOut } from 'lucide-react';
+import { jsxs, jsx } from 'react/jsx-runtime';
 
 // src/components/account-panel/account-panel.tsx
+
+// src/components/account-panel/org-switcher-model.ts
+var ORG_SWITCHER_PATH = "/api/v1/auth/me/memberships";
+function switchableOrganisations(list, service) {
+  const tag = service.trim().toLowerCase();
+  const seen = /* @__PURE__ */ new Set();
+  return list.filter((o) => {
+    if (!o.slug || seen.has(o.slug)) return false;
+    seen.add(o.slug);
+    if (!tag || o.all_services || o.services == null) return true;
+    return o.services.some((s) => s.toLowerCase() === tag);
+  });
+}
+function shouldShowOrgSwitcher(list) {
+  return list.length >= 2;
+}
+async function fetchSwitchableOrganisations(source, fetchImpl = fetch) {
+  const token = await source.getAccessToken();
+  if (!token) return [];
+  const url = `${source.authApiBase.replace(/\/+$/, "")}${ORG_SWITCHER_PATH}?service=${encodeURIComponent(source.service)}`;
+  const res = await fetchImpl(url, { headers: { Accept: "application/json", Authorization: `Bearer ${token}` } });
+  if (!res.ok) throw new Error(`memberships ${res.status}`);
+  const body = await res.json();
+  return switchableOrganisations(body.tenants ?? [], source.service);
+}
+var CACHE_TTL_MS = 6e4;
+var cache = /* @__PURE__ */ new Map();
+function cached(key) {
+  const hit = cache.get(key);
+  return hit && Date.now() - hit.at < CACHE_TTL_MS ? hit.list : void 0;
+}
+function useSwitchableOrganisations(props) {
+  const { authApiBase, getAccessToken, service, userKey } = props;
+  const key = `${authApiBase}|${userKey ?? ""}|${service}`;
+  const [list, setList] = useState(() => cached(key) ?? []);
+  const [loading, setLoading] = useState(() => !cached(key));
+  useEffect(() => {
+    const hit = cached(key);
+    if (hit) {
+      setList(hit);
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    fetchSwitchableOrganisations({ authApiBase, getAccessToken, service }).then((orgs) => {
+      cache.set(key, { at: Date.now(), list: orgs });
+      if (!cancelled) setList(orgs);
+    }).catch(() => {
+      if (!cancelled) setList([]);
+    }).finally(() => {
+      if (!cancelled) setLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [key]);
+  return { organisations: list, loading };
+}
+function OrgSwitcher(props) {
+  const { currentSlug, onSwitch, className } = props;
+  const { organisations } = useSwitchableOrganisations(props);
+  const [switching, setSwitching] = useState(null);
+  if (!shouldShowOrgSwitcher(organisations)) return null;
+  return /* @__PURE__ */ jsxs("div", { className, children: [
+    /* @__PURE__ */ jsx("p", { className: "mb-2 px-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground", children: "Organisation" }),
+    /* @__PURE__ */ jsx("ul", { className: "flex flex-col gap-0.5", children: organisations.map((org) => {
+      const current = org.slug === currentSlug;
+      return /* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsxs(
+        "button",
+        {
+          type: "button",
+          disabled: current || switching !== null,
+          "aria-current": current ? "true" : void 0,
+          onClick: () => {
+            setSwitching(org.slug);
+            onSwitch(org.slug);
+          },
+          className: `flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-foreground ${current ? "bg-secondary" : "hover:bg-secondary disabled:opacity-60"}`,
+          children: [
+            /* @__PURE__ */ jsx(Building2, { className: "h-4 w-4 shrink-0 text-muted-foreground" }),
+            /* @__PURE__ */ jsx("span", { className: "min-w-0 flex-1 truncate", children: org.name || org.slug }),
+            current && /* @__PURE__ */ jsx(Check, { className: "h-4 w-4 shrink-0 text-primary", "aria-label": "Signed in" }),
+            switching === org.slug && /* @__PURE__ */ jsx(Loader2, { className: "h-4 w-4 shrink-0 animate-spin text-muted-foreground", "aria-label": "Switching" })
+          ]
+        }
+      ) }, org.slug);
+    }) })
+  ] });
+}
 function initials(name, email) {
   const source = name.trim() || email;
   const parts = source.split(/\s+/).filter(Boolean);
   return (parts.length > 1 ? parts[0][0] + parts[1][0] : source.slice(0, 2)).toUpperCase();
 }
-function AccountPanel({ open, onClose, user, onSignOut, links, children }) {
+function AccountPanel({ open, onClose, user, onSignOut, links, children, orgSwitcher }) {
   const [mounted, setMounted] = useState(open);
   useEffect(() => {
     if (open) setMounted(true);
@@ -55,6 +145,7 @@ function AccountPanel({ open, onClose, user, onSignOut, links, children }) {
                 /* @__PURE__ */ jsx("p", { className: "text-base font-semibold text-foreground", children: user.name }),
                 /* @__PURE__ */ jsx("p", { className: "text-sm text-muted-foreground", children: user.email })
               ] }),
+              orgSwitcher && /* @__PURE__ */ jsx(OrgSwitcher, { ...orgSwitcher, className: "border-t border-border px-4 py-4" }),
               children && /* @__PURE__ */ jsx("div", { className: "border-t border-border px-4 py-4", children }),
               links && links.length > 0 && /* @__PURE__ */ jsxs("div", { className: "border-t border-border px-4 py-4", children: [
                 /* @__PURE__ */ jsx("p", { className: "mb-2 px-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground", children: "Resources" }),
@@ -90,6 +181,6 @@ function AccountPanel({ open, onClose, user, onSignOut, links, children }) {
   );
 }
 
-export { AccountPanel };
+export { AccountPanel, ORG_SWITCHER_PATH, OrgSwitcher, fetchSwitchableOrganisations, shouldShowOrgSwitcher, switchableOrganisations, useSwitchableOrganisations };
 //# sourceMappingURL=index.js.map
 //# sourceMappingURL=index.js.map
