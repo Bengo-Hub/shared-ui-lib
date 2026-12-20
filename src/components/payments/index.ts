@@ -1,5 +1,17 @@
 export { TreasuryPaymentModal, type PaymentResult, type TreasuryPaymentModalProps } from './treasury-payment-modal';
 export {
+  PaymentPrompt,
+  PaymentRouteMarks,
+  usePaymentPoll,
+  DEFAULT_PROMPT_LABELS,
+  type PaymentPromptProps,
+  type PaymentRoute,
+  type PaymentRouteMarksProps,
+  type PaymentPollOptions,
+  type PromptLabels,
+  type PromptState,
+} from './payment-prompt';
+export {
   SettlementModal,
   nowDatetimeLocal,
   datetimeLocalToISO,
