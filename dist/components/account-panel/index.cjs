@@ -9,13 +9,14 @@ var jsxRuntime = require('react/jsx-runtime');
 
 // src/components/account-panel/org-switcher-model.ts
 var ORG_SWITCHER_PATH = "/api/v1/auth/me/memberships";
+var ANY_SERVICE = "*";
 function switchableOrganisations(list, service) {
   const tag = service.trim().toLowerCase();
   const seen = /* @__PURE__ */ new Set();
   return list.filter((o) => {
     if (!o.slug || seen.has(o.slug)) return false;
     seen.add(o.slug);
-    if (!tag || o.all_services || o.services == null) return true;
+    if (!tag || tag === ANY_SERVICE || o.all_services || o.services == null) return true;
     return o.services.some((s) => s.toLowerCase() === tag);
   });
 }
@@ -183,6 +184,7 @@ function AccountPanel({ open, onClose, user, onSignOut, links, children, orgSwit
   );
 }
 
+exports.ANY_SERVICE = ANY_SERVICE;
 exports.AccountPanel = AccountPanel;
 exports.ORG_SWITCHER_PATH = ORG_SWITCHER_PATH;
 exports.OrgSwitcher = OrgSwitcher;

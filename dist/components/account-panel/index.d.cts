@@ -21,9 +21,12 @@ interface OrgSwitcherSource {
     authApiBase: string;
     /** Returns the signed-in user's access token (any tenant: memberships are per person). */
     getAccessToken: () => string | null | undefined | Promise<string | null | undefined>;
-    /** This app's service tag as subscriptions-api names it: pos, inventory, treasury, ... */
+    /** This app's service tag as subscriptions-api names it: pos, inventory, treasury, ...; or ANY_SERVICE
+     *  for a platform-wide app every organisation uses (notifications, subscriptions, mail, ticketing). */
     service: string;
 }
+/** The service of a platform-wide app: every organisation the person may switch to qualifies. */
+declare const ANY_SERVICE = "*";
 /** Keeps only organisations that can use service, once each. Unknown services count as yes. */
 declare function switchableOrganisations(list: SwitchableOrganisation[], service: string): SwitchableOrganisation[];
 /** The switcher shows only when at least two organisations qualify. */
@@ -97,4 +100,4 @@ interface AccountPanelProps {
 }
 declare function AccountPanel({ open, onClose, user, onSignOut, links, children, orgSwitcher }: AccountPanelProps): react.ReactPortal | null;
 
-export { AccountPanel, type AccountPanelLink, type AccountPanelProps, type AccountPanelUser, ORG_SWITCHER_PATH, OrgSwitcher, type OrgSwitcherProps, type OrgSwitcherSource, type SwitchableOrganisation, fetchSwitchableOrganisations, shouldShowOrgSwitcher, switchableOrganisations, useSwitchableOrganisations };
+export { ANY_SERVICE, AccountPanel, type AccountPanelLink, type AccountPanelProps, type AccountPanelUser, ORG_SWITCHER_PATH, OrgSwitcher, type OrgSwitcherProps, type OrgSwitcherSource, type SwitchableOrganisation, fetchSwitchableOrganisations, shouldShowOrgSwitcher, switchableOrganisations, useSwitchableOrganisations };

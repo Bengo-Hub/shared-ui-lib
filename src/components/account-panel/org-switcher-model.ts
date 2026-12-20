@@ -21,9 +21,13 @@ export interface OrgSwitcherSource {
   authApiBase: string;
   /** Returns the signed-in user's access token (any tenant: memberships are per person). */
   getAccessToken: () => string | null | undefined | Promise<string | null | undefined>;
-  /** This app's service tag as subscriptions-api names it: pos, inventory, treasury, ... */
+  /** This app's service tag as subscriptions-api names it: pos, inventory, treasury, ...; or ANY_SERVICE
+   *  for a platform-wide app every organisation uses (notifications, subscriptions, mail, ticketing). */
   service: string;
 }
+
+/** The service of a platform-wide app: every organisation the person may switch to qualifies. */
+export const ANY_SERVICE = '*';
 
 /** Keeps only organisations that can use service, once each. Unknown services count as yes. */
 export function switchableOrganisations(list: SwitchableOrganisation[], service: string): SwitchableOrganisation[] {
@@ -32,7 +36,7 @@ export function switchableOrganisations(list: SwitchableOrganisation[], service:
   return list.filter((o) => {
     if (!o.slug || seen.has(o.slug)) return false;
     seen.add(o.slug);
-    if (!tag || o.all_services || o.services == null) return true;
+    if (!tag || tag === ANY_SERVICE || o.all_services || o.services == null) return true;
     return o.services.some((s) => s.toLowerCase() === tag);
   });
 }

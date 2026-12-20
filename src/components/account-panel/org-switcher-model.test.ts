@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ANY_SERVICE,
   fetchSwitchableOrganisations,
   shouldShowOrgSwitcher,
   switchableOrganisations,
@@ -57,4 +58,9 @@ test('no token means no list and no request; a failed request throws', async () 
   assert.deepEqual(await fetchSwitchableOrganisations({ ...source, getAccessToken: () => null }, failing), []);
   assert.equal(calls, 0);
   await assert.rejects(fetchSwitchableOrganisations({ ...source, getAccessToken: () => 't' }, failing));
+});
+
+test('a platform-wide app (service "*") keeps every organisation, whatever its plan', () => {
+  const bare = { id: '5', name: 'Bare', slug: 'bare', services: [] };
+  assert.deepEqual(switchableOrganisations([loft, nook, bare], ANY_SERVICE).map((o) => o.slug), ['urban-loft', 'the-nook', 'bare']);
 });
