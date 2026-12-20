@@ -19,8 +19,12 @@ interface SwitchableOrganisation {
 interface OrgSwitcherSource {
     /** The host app's resolved auth-api base URL, e.g. https://sso.codevertexafrica.com. */
     authApiBase: string;
-    /** Returns the signed-in user's access token (any tenant: memberships are per person). */
-    getAccessToken: () => string | null | undefined | Promise<string | null | undefined>;
+    /** Returns the signed-in user's access token (any tenant: memberships are per person).
+     *  Not needed with withCredentials. */
+    getAccessToken?: () => string | null | undefined | Promise<string | null | undefined>;
+    /** Send the auth-api session cookie instead of a bearer token: for a page that keeps its
+     *  session in cookies only (the accounts dashboard). */
+    withCredentials?: boolean;
     /** This app's service tag as subscriptions-api names it: pos, inventory, treasury, ...; or ANY_SERVICE
      *  for a platform-wide app every organisation uses (notifications, subscriptions, mail, ticketing). */
     service: string;

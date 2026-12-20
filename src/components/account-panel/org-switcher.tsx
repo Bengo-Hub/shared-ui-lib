@@ -36,7 +36,7 @@ function cached(key: string): SwitchableOrganisation[] | undefined {
 
 /** Loads the switchable organisations at most once a minute per user and service. */
 export function useSwitchableOrganisations(props: OrgSwitcherSource & { userKey?: string | null }) {
-  const { authApiBase, getAccessToken, service, userKey } = props;
+  const { authApiBase, getAccessToken, withCredentials, service, userKey } = props;
   const key = `${authApiBase}|${userKey ?? ''}|${service}`;
   const [list, setList] = useState<SwitchableOrganisation[]>(() => cached(key) ?? []);
   const [loading, setLoading] = useState(() => !cached(key));
@@ -50,7 +50,7 @@ export function useSwitchableOrganisations(props: OrgSwitcherSource & { userKey?
     }
     let cancelled = false;
     setLoading(true);
-    fetchSwitchableOrganisations({ authApiBase, getAccessToken, service })
+    fetchSwitchableOrganisations({ authApiBase, getAccessToken, withCredentials, service })
       .then((orgs) => {
         cache.set(key, { at: Date.now(), list: orgs });
         if (!cancelled) setList(orgs);

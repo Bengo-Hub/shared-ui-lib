@@ -22,10 +22,16 @@ function shouldShowOrgSwitcher(list) {
   return list.length >= 2;
 }
 async function fetchSwitchableOrganisations(source, fetchImpl = fetch) {
-  const token = await source.getAccessToken();
-  if (!token) return [];
   const url = `${source.authApiBase.replace(/\/+$/, "")}${ORG_SWITCHER_PATH}?service=${encodeURIComponent(source.service)}`;
-  const res = await fetchImpl(url, { headers: { Accept: "application/json", Authorization: `Bearer ${token}` } });
+  let init;
+  if (source.withCredentials) {
+    init = { headers: { Accept: "application/json" }, credentials: "include" };
+  } else {
+    const token = await source.getAccessToken?.();
+    if (!token) return [];
+    init = { headers: { Accept: "application/json", Authorization: `Bearer ${token}` } };
+  }
+  const res = await fetchImpl(url, init);
   if (!res.ok) throw new Error(`memberships ${res.status}`);
   const body = await res.json();
   return switchableOrganisations(body.tenants ?? [], source.service);
@@ -37,7 +43,7 @@ function cached(key) {
   return hit && Date.now() - hit.at < CACHE_TTL_MS ? hit.list : void 0;
 }
 function useSwitchableOrganisations(props) {
-  const { authApiBase, getAccessToken, service, userKey } = props;
+  const { authApiBase, getAccessToken, withCredentials, service, userKey } = props;
   const key = `${authApiBase}|${userKey ?? ""}|${service}`;
   const [list, setList] = useState(() => cached(key) ?? []);
   const [loading, setLoading] = useState(() => !cached(key));
@@ -50,7 +56,7 @@ function useSwitchableOrganisations(props) {
     }
     let cancelled = false;
     setLoading(true);
-    fetchSwitchableOrganisations({ authApiBase, getAccessToken, service }).then((orgs) => {
+    fetchSwitchableOrganisations({ authApiBase, getAccessToken, withCredentials, service }).then((orgs) => {
       cache.set(key, { at: Date.now(), list: orgs });
       if (!cancelled) setList(orgs);
     }).catch(() => {

@@ -19,8 +19,12 @@ export interface SwitchableOrganisation {
 export interface OrgSwitcherSource {
   /** The host app's resolved auth-api base URL, e.g. https://sso.codevertexafrica.com. */
   authApiBase: string;
-  /** Returns the signed-in user's access token (any tenant: memberships are per person). */
-  getAccessToken: () => string | null | undefined | Promise<string | null | undefined>;
+  /** Returns the signed-in user's access token (any tenant: memberships are per person).
+   *  Not needed with withCredentials. */
+  getAccessToken?: () => string | null | undefined | Promise<string | null | undefined>;
+  /** Send the auth-api session cookie instead of a bearer token: for a page that keeps its
+   *  session in cookies only (the accounts dashboard). */
+  withCredentials?: boolean;
   /** This app's service tag as subscriptions-api names it: pos, inventory, treasury, ...; or ANY_SERVICE
    *  for a platform-wide app every organisation uses (notifications, subscriptions, mail, ticketing). */
   service: string;
@@ -50,10 +54,16 @@ export async function fetchSwitchableOrganisations(
   source: OrgSwitcherSource,
   fetchImpl: typeof fetch = fetch,
 ): Promise<SwitchableOrganisation[]> {
-  const token = await source.getAccessToken();
-  if (!token) return [];
   const url = `${source.authApiBase.replace(/\/+$/, '')}${ORG_SWITCHER_PATH}?service=${encodeURIComponent(source.service)}`;
-  const res = await fetchImpl(url, { headers: { Accept: 'application/json', Authorization: `Bearer ${token}` } });
+  let init: RequestInit;
+  if (source.withCredentials) {
+    init = { headers: { Accept: 'application/json' }, credentials: 'include' };
+  } else {
+    const token = await source.getAccessToken?.();
+    if (!token) return [];
+    init = { headers: { Accept: 'application/json', Authorization: `Bearer ${token}` } };
+  }
+  const res = await fetchImpl(url, init);
   if (!res.ok) throw new Error(`memberships ${res.status}`);
   const body = (await res.json()) as { tenants?: SwitchableOrganisation[] };
   // Filter again here: an older auth-api ignores ?service= and sends no services (all kept).

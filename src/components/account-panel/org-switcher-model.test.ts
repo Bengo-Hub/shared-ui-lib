@@ -48,6 +48,21 @@ test('fetch sends the bearer token and service, and filters what an older auth-a
   assert.deepEqual(got.map((o) => o.slug), ['urban-loft']);
 });
 
+test('cookie mode sends the session cookie and no bearer token', async () => {
+  let seen: { auth: string | null; credentials?: RequestCredentials } | undefined;
+  const fakeFetch = (async (_url: string, init?: RequestInit) => {
+    seen = { auth: new Headers(init?.headers).get('Authorization'), credentials: init?.credentials };
+    return new Response(JSON.stringify({ tenants: [loft, nook] }), { status: 200 });
+  }) as unknown as typeof fetch;
+  const got = await fetchSwitchableOrganisations(
+    { authApiBase: 'https://sso.example.test', withCredentials: true, service: '*' },
+    fakeFetch,
+  );
+  assert.equal(seen?.auth, null);
+  assert.equal(seen?.credentials, 'include');
+  assert.deepEqual(got.map((o) => o.slug), ['urban-loft', 'the-nook']);
+});
+
 test('no token means no list and no request; a failed request throws', async () => {
   let calls = 0;
   const failing = (async () => {
