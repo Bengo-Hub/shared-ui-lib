@@ -33,6 +33,7 @@ export default defineConfig({
     "src/components/masked-value/index.ts",
     "src/components/signature/index.ts",
     "src/components/brand-logos/index.ts",
+    "src/components/recap/index.ts",
   ],
   format: ["esm", "cjs"],
   dts: true,

@@ -1,0 +1,93 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  cardColours,
+  cardFileName,
+  clampIndex,
+  periodText,
+  recapLabels,
+  statusText,
+  textOn,
+  visibleCards,
+  wrapText,
+} from './recap-model.ts';
+import type { Recap } from './types.ts';
+import { RECAP_MAX_POLLS, asRecap, isRecapComputing, normaliseRecapResult, recapPollDelay } from './recap-result.ts';
+
+test('a 202 body is computing, an empty 204 body is no recap', () => {
+  assert.deepEqual(normaliseRecapResult({ status: 'computing' }), { status: 'computing' });
+  assert.equal(normaliseRecapResult(''), null);
+  assert.equal(normaliseRecapResult({ year: 2026 }), null);
+  const r = normaliseRecapResult({ year: 2026, cards: [] });
+  assert.ok(r && !isRecapComputing(r));
+  assert.equal(asRecap({ status: 'computing' }), null);
+});
+
+test('polling backs off and stops', () => {
+  assert.equal(recapPollDelay(0), 5000);
+  assert.equal(recapPollDelay(1), 10_000);
+  assert.equal(recapPollDelay(5), 40_000);
+  assert.equal(recapPollDelay(-3), 5000);
+  assert.equal(recapPollDelay(RECAP_MAX_POLLS), false);
+});
+
+const recap: Recap = {
+  contract: 1,
+  scope: 'business',
+  year: 2026,
+  label: 'Year in Review',
+  locale: 'en',
+  timezone: 'Africa/Nairobi',
+  period_from: '2025-12-31T21:00:00Z',
+  period_to: '2026-12-31T21:00:00Z',
+  covered_to: '2026-12-24T07:00:00Z',
+  final: false,
+  computed_at: '2026-12-24T07:00:00Z',
+  version: 1,
+  sources: ['pos'],
+  cards: [
+    { kind: 'stat', key: 'revenue', source: 'pos', title: 'Total sales', value: 10, unit: 'KES', display: 'KES 10' },
+    { kind: 'stat', key: 'blank', source: 'pos', title: '', value: 0, display: '' },
+  ],
+};
+
+test('period text uses the recap timezone and marks a running year', () => {
+  const l = recapLabels('en');
+  assert.equal(periodText(recap, l), '1 Jan 2026 to 24 Dec 2026');
+  assert.equal(statusText(recap, l), '1 Jan 2026 to 24 Dec 2026 · Year so far');
+  const final = { ...recap, final: true, covered_to: recap.period_to };
+  assert.equal(statusText(final, l), '1 Jan 2026 to 31 Dec 2026 · Full year');
+});
+
+test('swahili labels and host overrides', () => {
+  assert.equal(recapLabels('sw').share, 'Shiriki');
+  assert.equal(recapLabels('en', { share: 'Send' }).share, 'Send');
+});
+
+test('text colour keeps contrast and cards use solid brand colours', () => {
+  assert.equal(textOn('#ffffff'), '#111111');
+  assert.equal(textOn('#2C1C12'), '#ffffff');
+  assert.deepEqual(cardColours({ primary: '#BB542F' }, 0), { bg: '#BB542F', fg: '#ffffff' });
+  assert.equal(cardColours({ primary: 'not-a-colour' }, 0).bg, '#1f2937');
+  assert.equal(cardColours({ primary: '#BB542F', secondary: '#2C1C12' }, 1).bg, '#2C1C12');
+});
+
+test('unusable cards are hidden and positions clamp', () => {
+  assert.equal(visibleCards(recap).length, 1);
+  assert.equal(visibleCards(null).length, 0);
+  assert.equal(clampIndex(5, 3), 2);
+  assert.equal(clampIndex(-1, 3), 0);
+  assert.equal(clampIndex(2, 0), 0);
+});
+
+test('wrapText breaks on width and trims to the line limit', () => {
+  const measure = (s: string) => s.length;
+  assert.deepEqual(wrapText('one two three four', 9, measure), ['one two', 'three', 'four']);
+  assert.deepEqual(wrapText('a b c d e', 1, measure, 2), ['a', 'b...']);
+  assert.deepEqual(wrapText('supercalifragilistic', 5, measure), ['supercalifragilistic']);
+});
+
+test('file names are safe slugs', () => {
+  assert.equal(cardFileName('The Urban Loft Café', 2026, 'top_items'), 'the-urban-loft-caf-2026-top-items.png');
+  assert.equal(cardFileName('', 2026, ''), '2026.png');
+});

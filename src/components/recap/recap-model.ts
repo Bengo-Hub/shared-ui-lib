@@ -1,0 +1,188 @@
+import type { Recap, RecapCard, RecapTheme } from './types';
+
+/** Interface words of the viewer, so a host can translate them. */
+export interface RecapLabels {
+  title: string;
+  loading: string;
+  yearSoFar: string;
+  final: string;
+  to: string;
+  share: string;
+  download: string;
+  close: string;
+  next: string;
+  previous: string;
+  pause: string;
+  play: string;
+  refresh: string;
+  refreshing: string;
+  retry: string;
+  loadFailed: string;
+  empty: string;
+  open: string;
+  ready: (label: string, year: number) => string;
+  missing: (sources: string) => string;
+  updated: (when: string) => string;
+}
+
+const EN: RecapLabels = {
+  title: 'Year in Review',
+  loading: 'Loading...',
+  yearSoFar: 'Year so far',
+  final: 'Full year',
+  to: 'to',
+  share: 'Share',
+  download: 'Download',
+  close: 'Close',
+  next: 'Next',
+  previous: 'Previous',
+  pause: 'Pause',
+  play: 'Play',
+  refresh: 'Refresh',
+  refreshing: 'Refreshing...',
+  retry: 'Try again',
+  loadFailed: 'The year in review could not be loaded.',
+  empty: 'There is not enough activity for a year in review yet.',
+  open: 'Open',
+  ready: (label, year) => `Your ${year} ${label} is ready`,
+  missing: (sources) => `Not included: ${sources}.`,
+  updated: (when) => `Updated ${when}`,
+};
+
+const SW: RecapLabels = {
+  title: 'Muhtasari wa Mwaka',
+  loading: 'Inapakia...',
+  yearSoFar: 'Mwaka hadi sasa',
+  final: 'Mwaka mzima',
+  to: 'hadi',
+  share: 'Shiriki',
+  download: 'Pakua',
+  close: 'Funga',
+  next: 'Mbele',
+  previous: 'Nyuma',
+  pause: 'Simamisha',
+  play: 'Endelea',
+  refresh: 'Onyesha upya',
+  refreshing: 'Inaonyesha upya...',
+  retry: 'Jaribu tena',
+  loadFailed: 'Muhtasari wa mwaka haukuweza kupakiwa.',
+  empty: 'Bado hakuna shughuli za kutosha kwa muhtasari wa mwaka.',
+  open: 'Fungua',
+  ready: (label, year) => `${label} yako ya ${year} iko tayari`,
+  missing: (sources) => `Haijajumuishwa: ${sources}.`,
+  updated: (when) => `Imesasishwa ${when}`,
+};
+
+/** The viewer's words for a locale ("sw" or English), with any host overrides laid over. */
+export function recapLabels(locale?: string, overrides?: Partial<RecapLabels>): RecapLabels {
+  return { ...(locale === 'sw' ? SW : EN), ...(overrides ?? {}) };
+}
+
+/** "1 Jan 2026 to 24 Dec 2026", in the recap's own timezone. */
+export function periodText(r: Pick<Recap, 'period_from' | 'covered_to' | 'timezone' | 'locale'>, labels: RecapLabels): string {
+  const fmt = (iso: string) => {
+    try {
+      return new Intl.DateTimeFormat(r.locale === 'sw' ? 'sw-KE' : 'en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: r.timezone || undefined,
+      }).format(new Date(iso));
+    } catch {
+      return iso.slice(0, 10);
+    }
+  };
+  // covered_to is exclusive at the very end of a final year; step back a second for the label.
+  const end = new Date(new Date(r.covered_to).getTime() - 1000).toISOString();
+  return `${fmt(r.period_from)} ${labels.to} ${fmt(end)}`;
+}
+
+/** The status line of a recap: its dates and whether the numbers can still change. */
+export function statusText(r: Recap, labels: RecapLabels): string {
+  return `${periodText(r, labels)} · ${r.final ? labels.final : labels.yearSoFar}`;
+}
+
+function hexToRgb(hex: string): [number, number, number] | null {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return null;
+  let h = m[1];
+  if (h.length === 3) h = h.split('').map((c) => c + c).join('');
+  const n = parseInt(h, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+/** WCAG relative luminance of a hex colour (0 dark to 1 light); an unreadable value counts as dark. */
+export function luminance(hex: string): number {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return 0;
+  const [r, g, b] = rgb.map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Black or white text, whichever reads better on the background. */
+export function textOn(bg: string): '#111111' | '#ffffff' {
+  const l = luminance(bg);
+  const onWhite = 1.05 / (l + 0.05);
+  const onBlack = (l + 0.05) / 0.05;
+  return onBlack >= onWhite ? '#111111' : '#ffffff';
+}
+
+/** Solid background and text colours of the card at index (no gradients, per the UI policy). */
+export function cardColours(theme: RecapTheme, index: number): { bg: string; fg: string } {
+  const valid = (c?: string) => (c && hexToRgb(c) ? c : undefined);
+  const primary = valid(theme.primary) ?? '#1f2937';
+  const cycle = [primary, valid(theme.secondary) ?? '#141414', valid(theme.accent) ?? primary];
+  const bg = cycle[((index % cycle.length) + cycle.length) % cycle.length];
+  return { bg, fg: textOn(bg) };
+}
+
+/** The cards to show, in order, with anything unusable (no title and no value) left out. */
+export function visibleCards(r: Recap | null | undefined): RecapCard[] {
+  return (r?.cards ?? []).filter((c) => c && (c.title || c.display));
+}
+
+/** Clamp a story position into range. */
+export function clampIndex(i: number, count: number): number {
+  if (count <= 0) return 0;
+  return Math.min(Math.max(i, 0), count - 1);
+}
+
+/** Split text into lines no wider than maxWidth, using the given measure (canvas measureText). */
+export function wrapText(text: string, maxWidth: number, measure: (s: string) => number, maxLines = 4): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let line = '';
+  for (const w of words) {
+    const next = line ? `${line} ${w}` : w;
+    if (measure(next) <= maxWidth || !line) {
+      line = next;
+    } else {
+      lines.push(line);
+      line = w;
+    }
+  }
+  if (line) lines.push(line);
+  if (lines.length > maxLines) {
+    const kept = lines.slice(0, maxLines);
+    kept[maxLines - 1] = `${kept[maxLines - 1].replace(/[.,;:]?$/, '')}...`;
+    return kept;
+  }
+  return lines;
+}
+
+/** A file name for an exported card: "urban-loft-2026-revenue.png". */
+export function cardFileName(brandName: string, year: number, key: string): string {
+  const slug = `${brandName}-${year}-${key}`
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return `${slug || 'year-in-review'}.png`;
+}
+
+/** The dismiss key of the launcher banner for one year and one app. */
+export function launcherDismissKey(appKey: string, year: number): string {
+  return `recap-launcher-dismissed:${appKey}:${year}`;
+}
