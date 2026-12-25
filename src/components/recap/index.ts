@@ -20,6 +20,10 @@ export {
   wrapText,
   cardFileName,
   launcherDismissKey,
+  spotlightSeenKey,
+  recapSeenKey,
+  recapSeasonYear,
+  teaserCards,
   type RecapLabels,
 } from './recap-model';
 export { recapBrandFromTenant } from './recap-brand';
@@ -37,4 +41,6 @@ export { shareRecapImage, downloadBlob, type RecapShareResult } from './recap-sh
 export { RecapCardFace } from './recap-card-face';
 export { RecapStory, type RecapStoryProps } from './recap-story';
 export { RecapPanel, type RecapPanelProps } from './recap-panel';
-export { RecapLauncher, type RecapLauncherProps } from './recap-launcher';
+export { RecapLauncher, RecapSpotlight, type RecapLauncherProps, type RecapSpotlightProps } from './recap-launcher';
+export { RecapTeasers, RecapYearMark } from './recap-hero';
+export { useRecapNavBadge, useRecapSeason } from './recap-nav';

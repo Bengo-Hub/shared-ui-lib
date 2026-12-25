@@ -23,6 +23,22 @@ export interface RecapLabels {
   ready: (label: string, year: number) => string;
   missing: (sources: string) => string;
   updated: (when: string) => string;
+  /** The main action everywhere: opens the story. */
+  playYear: string;
+  /** The page and spotlight headline. */
+  heroTitle: (year: number) => string;
+  /** One line under the spotlight headline. */
+  spotlightBody: string;
+  notNow: string;
+  /** The banner's link to the full page. */
+  seeAll: string;
+  /** Heading of the page's card list. */
+  highlights: string;
+  /** Nav badge while the season runs and the page has not been visited. */
+  badgeNew: string;
+  /** Change against last year on a growth tile, e.g. "12% up on last year". */
+  change: (pct: number) => string;
+  emptyTitle: (year: number) => string;
 }
 
 const EN: RecapLabels = {
@@ -47,6 +63,15 @@ const EN: RecapLabels = {
   ready: (label, year) => `Your ${year} ${label} is ready`,
   missing: (sources) => `Not included: ${sources}.`,
   updated: (when) => `Updated ${when}`,
+  playYear: 'Play your year',
+  heroTitle: (year) => `Your ${year} in review`,
+  spotlightBody: 'Your year in numbers, card by card. Play it, then share the cards you like.',
+  notNow: 'Not now',
+  seeAll: 'See every highlight',
+  highlights: 'Highlights',
+  badgeNew: 'New',
+  change: (pct) => `${Math.abs(pct)}% ${pct >= 0 ? 'up' : 'down'} on last year`,
+  emptyTitle: (year) => `Your ${year} in review will show here`,
 };
 
 const SW: RecapLabels = {
@@ -71,6 +96,15 @@ const SW: RecapLabels = {
   ready: (label, year) => `${label} yako ya ${year} iko tayari`,
   missing: (sources) => `Haijajumuishwa: ${sources}.`,
   updated: (when) => `Imesasishwa ${when}`,
+  playYear: 'Cheza mwaka wako',
+  heroTitle: (year) => `Mwaka wako wa ${year}`,
+  spotlightBody: 'Mwaka wako kwa namba, kadi moja baada ya nyingine. Icheze, kisha shiriki kadi unazopenda.',
+  notNow: 'Baadaye',
+  seeAll: 'Ona mambo yote muhimu',
+  highlights: 'Mambo muhimu',
+  badgeNew: 'Mpya',
+  change: (pct) => `${pct >= 0 ? 'Juu' : 'Chini'} kwa ${Math.abs(pct)}% ukilinganisha na mwaka jana`,
+  emptyTitle: (year) => `Mwaka wako wa ${year} utaonekana hapa`,
 };
 
 /** The viewer's words for a locale ("sw" or English), with any host overrides laid over. */
@@ -185,4 +219,55 @@ export function cardFileName(brandName: string, year: number, key: string): stri
 /** The dismiss key of the launcher banner for one year and one app. */
 export function launcherDismissKey(appKey: string, year: number): string {
   return `recap-launcher-dismissed:${appKey}:${year}`;
+}
+
+/** Set once the one-time spotlight was shown for that app and year. */
+export function spotlightSeenKey(appKey: string, year: number): string {
+  return `recap-spotlight-seen:${appKey}:${year}`;
+}
+
+/** Set once the person opened the recap page or the story for that app and year. */
+export function recapSeenKey(appKey: string, year: number): string {
+  return `recap-seen:${appKey}:${year}`;
+}
+
+/**
+ * The year a recap season promotes on this date, or null outside it. The default season is the
+ * services' default (httpware recap: provisional from 1 December, launcher until 31 January):
+ * December promotes its own year, January the year before.
+ */
+export function recapSeasonYear(now: Date = new Date(), untilMonth = 1, untilDay = 31): number | null {
+  const m = now.getMonth() + 1;
+  if (m === 12) return now.getFullYear();
+  if (m < untilMonth || (m === untilMonth && now.getDate() <= untilDay)) return now.getFullYear() - 1;
+  return null;
+}
+
+/**
+ * Up to n cards for a teaser row: the plain figures first (stat, growth), then peaks and
+ * milestones, never a top list (it needs room). Keeps the service's order within each group.
+ */
+export function teaserCards(r: Recap | null | undefined, n = 3): RecapCard[] {
+  const cards = visibleCards(r).filter((c) => c.kind !== 'top_list' && c.display);
+  const first = cards.filter((c) => c.kind === 'stat' || c.kind === 'growth');
+  const rest = cards.filter((c) => c.kind !== 'stat' && c.kind !== 'growth');
+  return [...first, ...rest].slice(0, n);
+}
+
+/** Reads a stored flag; private mode or no window reads as unset. */
+export function readFlag(key: string): boolean {
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Stores a flag; private mode simply forgets it. */
+export function writeFlag(key: string): void {
+  try {
+    window.localStorage.setItem(key, '1');
+  } catch {
+    // private mode: the prompt may come back next visit
+  }
 }

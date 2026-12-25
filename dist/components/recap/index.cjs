@@ -26,7 +26,16 @@ var EN = {
   open: "Open",
   ready: (label, year) => `Your ${year} ${label} is ready`,
   missing: (sources) => `Not included: ${sources}.`,
-  updated: (when) => `Updated ${when}`
+  updated: (when) => `Updated ${when}`,
+  playYear: "Play your year",
+  heroTitle: (year) => `Your ${year} in review`,
+  spotlightBody: "Your year in numbers, card by card. Play it, then share the cards you like.",
+  notNow: "Not now",
+  seeAll: "See every highlight",
+  highlights: "Highlights",
+  badgeNew: "New",
+  change: (pct) => `${Math.abs(pct)}% ${pct >= 0 ? "up" : "down"} on last year`,
+  emptyTitle: (year) => `Your ${year} in review will show here`
 };
 var SW = {
   title: "Muhtasari wa Mwaka",
@@ -49,7 +58,16 @@ var SW = {
   open: "Fungua",
   ready: (label, year) => `${label} yako ya ${year} iko tayari`,
   missing: (sources) => `Haijajumuishwa: ${sources}.`,
-  updated: (when) => `Imesasishwa ${when}`
+  updated: (when) => `Imesasishwa ${when}`,
+  playYear: "Cheza mwaka wako",
+  heroTitle: (year) => `Mwaka wako wa ${year}`,
+  spotlightBody: "Mwaka wako kwa namba, kadi moja baada ya nyingine. Icheze, kisha shiriki kadi unazopenda.",
+  notNow: "Baadaye",
+  seeAll: "Ona mambo yote muhimu",
+  highlights: "Mambo muhimu",
+  badgeNew: "Mpya",
+  change: (pct) => `${pct >= 0 ? "Juu" : "Chini"} kwa ${Math.abs(pct)}% ukilinganisha na mwaka jana`,
+  emptyTitle: (year) => `Mwaka wako wa ${year} utaonekana hapa`
 };
 function recapLabels(locale, overrides) {
   return { ...locale === "sw" ? SW : EN, ...overrides ?? {} };
@@ -137,6 +155,37 @@ function cardFileName(brandName, year, key) {
 }
 function launcherDismissKey(appKey, year) {
   return `recap-launcher-dismissed:${appKey}:${year}`;
+}
+function spotlightSeenKey(appKey, year) {
+  return `recap-spotlight-seen:${appKey}:${year}`;
+}
+function recapSeenKey(appKey, year) {
+  return `recap-seen:${appKey}:${year}`;
+}
+function recapSeasonYear(now = /* @__PURE__ */ new Date(), untilMonth = 1, untilDay = 31) {
+  const m = now.getMonth() + 1;
+  if (m === 12) return now.getFullYear();
+  if (m < untilMonth || m === untilMonth && now.getDate() <= untilDay) return now.getFullYear() - 1;
+  return null;
+}
+function teaserCards(r, n = 3) {
+  const cards = visibleCards(r).filter((c) => c.kind !== "top_list" && c.display);
+  const first = cards.filter((c) => c.kind === "stat" || c.kind === "growth");
+  const rest = cards.filter((c) => c.kind !== "stat" && c.kind !== "growth");
+  return [...first, ...rest].slice(0, n);
+}
+function readFlag(key) {
+  try {
+    return typeof window !== "undefined" && window.localStorage.getItem(key) === "1";
+  } catch {
+    return false;
+  }
+}
+function writeFlag(key) {
+  try {
+    window.localStorage.setItem(key, "1");
+  } catch {
+  }
 }
 
 // src/components/recap/recap-brand.ts
@@ -449,6 +498,58 @@ function RecapStory({
     body
   ] });
 }
+function RecapYearMark({ year, fg, className }) {
+  return /* @__PURE__ */ jsxRuntime.jsx(
+    "span",
+    {
+      "aria-hidden": "true",
+      className: `pointer-events-none absolute -right-4 select-none font-black leading-none tracking-tighter tabular-nums ${className ?? ""}`,
+      style: { color: fg, opacity: 0.14 },
+      children: year
+    }
+  );
+}
+function RecapTeasers({ cards, fg, size = "md" }) {
+  if (cards.length === 0) return null;
+  const value = size === "sm" ? "text-lg sm:text-xl" : "text-2xl sm:text-3xl";
+  return /* @__PURE__ */ jsxRuntime.jsx("dl", { className: "grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-3", children: cards.map((c) => /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "min-w-0", children: [
+    /* @__PURE__ */ jsxRuntime.jsx("dt", { className: "sr-only", children: c.title }),
+    /* @__PURE__ */ jsxRuntime.jsx("dd", { className: `${value} truncate font-bold leading-tight tabular-nums`, style: { color: fg }, children: c.display }),
+    /* @__PURE__ */ jsxRuntime.jsx("dd", { className: "truncate text-sm", style: { color: fg, opacity: 0.8 }, children: c.kind === "peak" && c.label ? `${c.title}: ${c.label}` : c.title })
+  ] }, c.key)) });
+}
+var numberFmt2 = new Intl.NumberFormat("en-KE");
+function RecapTile({ card, labels }) {
+  if (card.kind === "top_list" && card.items?.length) {
+    return /* @__PURE__ */ jsxRuntime.jsxs("article", { className: "rounded-xl border bg-card p-5 text-card-foreground sm:row-span-2", children: [
+      /* @__PURE__ */ jsxRuntime.jsx("h3", { className: "text-sm font-medium text-muted-foreground", children: card.title }),
+      /* @__PURE__ */ jsxRuntime.jsx("ol", { className: "mt-4 flex flex-col gap-3", children: card.items.map((it, i) => /* @__PURE__ */ jsxRuntime.jsxs("li", { className: "flex items-baseline gap-3", children: [
+        /* @__PURE__ */ jsxRuntime.jsx("span", { className: "w-5 shrink-0 text-lg font-bold tabular-nums text-muted-foreground", children: i + 1 }),
+        /* @__PURE__ */ jsxRuntime.jsx("span", { className: "min-w-0 flex-1 truncate text-base font-semibold", children: it.label }),
+        /* @__PURE__ */ jsxRuntime.jsx("span", { className: "shrink-0 text-sm tabular-nums text-muted-foreground", children: numberFmt2.format(it.value) })
+      ] }, `${it.label}-${i}`)) }),
+      card.caption ? /* @__PURE__ */ jsxRuntime.jsx("p", { className: "mt-4 text-sm text-muted-foreground", children: card.caption }) : null
+    ] });
+  }
+  const leadsWithLabel = (card.kind === "peak" || card.kind === "milestone") && !!card.label;
+  const pct = card.kind === "growth" ? card.change_pct : void 0;
+  return /* @__PURE__ */ jsxRuntime.jsxs("article", { className: "flex flex-col rounded-xl border bg-card p-5 text-card-foreground", children: [
+    /* @__PURE__ */ jsxRuntime.jsx("h3", { className: "text-sm font-medium text-muted-foreground", children: card.title }),
+    /* @__PURE__ */ jsxRuntime.jsx("p", { className: "mt-2 break-words text-3xl font-bold leading-tight tabular-nums", children: leadsWithLabel ? card.label : card.display }),
+    leadsWithLabel && card.display && card.value > 0 ? /* @__PURE__ */ jsxRuntime.jsx("p", { className: "mt-1 text-sm font-medium tabular-nums text-muted-foreground", children: card.display }) : null,
+    typeof pct === "number" ? /* @__PURE__ */ jsxRuntime.jsxs(
+      "p",
+      {
+        className: `mt-2 inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${pct >= 0 ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : "bg-rose-500/10 text-rose-700 dark:text-rose-400"}`,
+        children: [
+          pct >= 0 ? /* @__PURE__ */ jsxRuntime.jsx(lucideReact.TrendingUp, { className: "h-3.5 w-3.5", "aria-hidden": "true" }) : /* @__PURE__ */ jsxRuntime.jsx(lucideReact.TrendingDown, { className: "h-3.5 w-3.5", "aria-hidden": "true" }),
+          labels.change(pct)
+        ]
+      }
+    ) : null,
+    card.caption ? /* @__PURE__ */ jsxRuntime.jsx("p", { className: "mt-3 text-sm leading-snug text-muted-foreground", children: card.caption }) : null
+  ] });
+}
 function RecapPanel({
   recap,
   brand,
@@ -463,110 +564,292 @@ function RecapPanel({
   sourceNames,
   labels: labelOverrides,
   storyProps,
+  appKey,
   className
 }) {
   const labels = react.useMemo(() => recapLabels(recap?.locale, labelOverrides), [recap?.locale, labelOverrides]);
   const [open, setOpen] = react.useState(false);
   const cards = visibleCards(recap);
-  const missing = (recap?.missing ?? []).map((m) => sourceNames?.[m.source] ?? m.source).join(", ");
-  return /* @__PURE__ */ jsxRuntime.jsxs("section", { className: `rounded-lg border bg-card p-4 text-card-foreground ${className ?? ""}`, children: [
-    /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "flex flex-wrap items-center justify-between gap-3", children: [
-      /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "flex items-center gap-2", children: [
-        /* @__PURE__ */ jsxRuntime.jsx(lucideReact.CalendarRange, { className: "h-5 w-5 text-muted-foreground", "aria-hidden": "true" }),
-        /* @__PURE__ */ jsxRuntime.jsxs("h2", { className: "text-base font-semibold", children: [
-          recap?.label ?? labels.title,
-          " ",
-          recap?.year ?? year ?? ""
+  const teasers = teaserCards(recap, 3);
+  const rest = cards.filter((c) => !teasers.includes(c));
+  const shownYear = recap?.year ?? year ?? (/* @__PURE__ */ new Date()).getFullYear();
+  const { bg, fg } = cardColours(brand.theme, 0);
+  const missing = (recap?.missing ?? []).filter((m) => m.reason !== "no_activity" || cards.length > 0).map((m) => sourceNames?.[m.source] ?? m.source).join(", ");
+  const ready = !loading && !error && !!recap && cards.length > 0;
+  react.useEffect(() => {
+    if (appKey && ready) writeFlag(recapSeenKey(appKey, shownYear));
+  }, [appKey, ready, shownYear]);
+  const onBrand = { color: fg, borderColor: `${fg}55` };
+  return /* @__PURE__ */ jsxRuntime.jsxs("section", { className: `flex flex-col gap-6 ${className ?? ""}`, children: [
+    /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "relative overflow-hidden rounded-2xl px-6 py-7 sm:px-9 sm:py-9", style: { background: bg, color: fg }, children: [
+      /* @__PURE__ */ jsxRuntime.jsx(RecapYearMark, { year: shownYear, fg, className: "-bottom-8 text-[8rem] sm:-bottom-12 sm:text-[13rem]" }),
+      /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "relative flex flex-col gap-7", children: [
+        /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "flex flex-wrap items-start justify-between gap-4", children: [
+          /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "min-w-0 max-w-2xl", children: [
+            brand.name ? /* @__PURE__ */ jsxRuntime.jsx("p", { className: "text-sm font-medium opacity-80", children: brand.name }) : null,
+            /* @__PURE__ */ jsxRuntime.jsx("h1", { className: "mt-1 text-3xl font-bold tracking-tight sm:text-4xl", children: labels.heroTitle(shownYear) }),
+            recap ? /* @__PURE__ */ jsxRuntime.jsxs("p", { className: "mt-2 text-base opacity-85", children: [
+              recap.final ? labels.final : labels.yearSoFar,
+              ": ",
+              periodText(recap, labels)
+            ] }) : null
+          ] }),
+          /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "flex flex-wrap items-center gap-2", children: [
+            years && years.length > 1 && onYearChange ? /* @__PURE__ */ jsxRuntime.jsx(
+              "select",
+              {
+                value: year ?? shownYear,
+                onChange: (e) => onYearChange(Number(e.target.value)),
+                className: "h-9 rounded-md border bg-transparent px-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
+                style: { ...onBrand, outlineColor: fg },
+                "aria-label": "Year",
+                children: years.map((y) => /* @__PURE__ */ jsxRuntime.jsx("option", { value: y, style: { color: "#111", background: "#fff" }, children: y }, y))
+              }
+            ) : null,
+            onRefresh ? /* @__PURE__ */ jsxRuntime.jsxs(
+              "button",
+              {
+                type: "button",
+                onClick: onRefresh,
+                disabled: refreshing || loading,
+                className: "inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-medium hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50",
+                style: { ...onBrand, outlineColor: fg },
+                children: [
+                  refreshing ? /* @__PURE__ */ jsxRuntime.jsx(lucideReact.Loader2, { className: "h-4 w-4 animate-spin", "aria-hidden": "true" }) : /* @__PURE__ */ jsxRuntime.jsx(lucideReact.RefreshCw, { className: "h-4 w-4", "aria-hidden": "true" }),
+                  refreshing ? labels.refreshing : labels.refresh
+                ]
+              }
+            ) : null
+          ] })
+        ] }),
+        loading ? /* @__PURE__ */ jsxRuntime.jsxs("p", { className: "flex items-center gap-2 text-base opacity-85", children: [
+          /* @__PURE__ */ jsxRuntime.jsx(lucideReact.Loader2, { className: "h-5 w-5 animate-spin", "aria-hidden": "true" }),
+          labels.loading
+        ] }) : error ? /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "flex flex-wrap items-center gap-3", role: "alert", children: [
+          /* @__PURE__ */ jsxRuntime.jsx(lucideReact.AlertCircle, { className: "h-5 w-5", "aria-hidden": "true" }),
+          /* @__PURE__ */ jsxRuntime.jsx("span", { className: "text-base", children: labels.loadFailed }),
+          onRetry ? /* @__PURE__ */ jsxRuntime.jsx(
+            "button",
+            {
+              type: "button",
+              onClick: onRetry,
+              className: "h-9 rounded-md border px-3 text-sm font-medium hover:opacity-80",
+              style: onBrand,
+              children: labels.retry
+            }
+          ) : null
+        ] }) : !ready ? /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "max-w-xl", children: [
+          /* @__PURE__ */ jsxRuntime.jsx("p", { className: "text-lg font-semibold", children: labels.emptyTitle(shownYear) }),
+          /* @__PURE__ */ jsxRuntime.jsx("p", { className: "mt-1 text-base opacity-85", children: labels.empty })
+        ] }) : /* @__PURE__ */ jsxRuntime.jsxs(jsxRuntime.Fragment, { children: [
+          /* @__PURE__ */ jsxRuntime.jsx(RecapTeasers, { cards: teasers, fg }),
+          /* @__PURE__ */ jsxRuntime.jsx("div", { children: /* @__PURE__ */ jsxRuntime.jsxs(
+            "button",
+            {
+              type: "button",
+              onClick: () => setOpen(true),
+              className: "inline-flex h-12 items-center gap-2 rounded-full px-6 text-base font-semibold shadow-sm transition-transform hover:scale-[1.02] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none motion-reduce:hover:scale-100",
+              style: { background: fg, color: bg, outlineColor: fg },
+              children: [
+                /* @__PURE__ */ jsxRuntime.jsx(lucideReact.Play, { className: "h-5 w-5", "aria-hidden": "true", fill: "currentColor" }),
+                labels.playYear
+              ]
+            }
+          ) })
         ] })
-      ] }),
-      /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "flex flex-wrap items-center gap-2", children: [
-        years && years.length > 1 && onYearChange ? /* @__PURE__ */ jsxRuntime.jsx(
-          "select",
-          {
-            value: year,
-            onChange: (e) => onYearChange(Number(e.target.value)),
-            className: "h-9 rounded-md border bg-background px-2 text-sm",
-            "aria-label": "Year",
-            children: years.map((y) => /* @__PURE__ */ jsxRuntime.jsx("option", { value: y, children: y }, y))
-          }
-        ) : null,
-        onRefresh ? /* @__PURE__ */ jsxRuntime.jsxs(
-          "button",
-          {
-            type: "button",
-            onClick: onRefresh,
-            disabled: refreshing || loading,
-            className: "inline-flex h-9 items-center gap-1 rounded-md border px-3 text-sm hover:bg-muted disabled:opacity-60",
-            children: [
-              refreshing ? /* @__PURE__ */ jsxRuntime.jsx(lucideReact.Loader2, { className: "h-4 w-4 animate-spin" }) : /* @__PURE__ */ jsxRuntime.jsx(lucideReact.RefreshCw, { className: "h-4 w-4" }),
-              refreshing ? labels.refreshing : labels.refresh
-            ]
-          }
-        ) : null,
-        cards.length > 0 && recap ? /* @__PURE__ */ jsxRuntime.jsx(
-          "button",
-          {
-            type: "button",
-            onClick: () => setOpen(true),
-            className: "inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90",
-            children: labels.open
-          }
-        ) : null
       ] })
     ] }),
-    /* @__PURE__ */ jsxRuntime.jsx("div", { className: "mt-3 text-sm", children: loading ? /* @__PURE__ */ jsxRuntime.jsxs("p", { className: "flex items-center gap-2 text-muted-foreground", children: [
-      /* @__PURE__ */ jsxRuntime.jsx(lucideReact.Loader2, { className: "h-4 w-4 animate-spin", "aria-hidden": "true" }),
-      labels.loading
-    ] }) : error ? /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "flex flex-wrap items-center gap-3 text-destructive", role: "alert", children: [
-      /* @__PURE__ */ jsxRuntime.jsx(lucideReact.AlertCircle, { className: "h-4 w-4", "aria-hidden": "true" }),
-      /* @__PURE__ */ jsxRuntime.jsx("span", { children: labels.loadFailed }),
-      onRetry ? /* @__PURE__ */ jsxRuntime.jsx("button", { type: "button", onClick: onRetry, className: "rounded-md border px-3 py-1 text-foreground hover:bg-muted", children: labels.retry }) : null
-    ] }) : !recap || cards.length === 0 ? /* @__PURE__ */ jsxRuntime.jsx("p", { className: "text-muted-foreground", children: labels.empty }) : /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "flex flex-col gap-1 text-muted-foreground", children: [
-      /* @__PURE__ */ jsxRuntime.jsx("span", { children: statusText(recap, labels) }),
-      /* @__PURE__ */ jsxRuntime.jsx("span", { children: labels.updated(new Date(recap.computed_at).toLocaleString()) }),
-      missing ? /* @__PURE__ */ jsxRuntime.jsx("span", { children: labels.missing(missing) }) : null
-    ] }) }),
+    ready && rest.length > 0 ? /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "flex flex-col gap-3", children: [
+      /* @__PURE__ */ jsxRuntime.jsx("h2", { className: "text-lg font-semibold", children: labels.highlights }),
+      /* @__PURE__ */ jsxRuntime.jsx("div", { className: "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3", children: rest.map((c) => /* @__PURE__ */ jsxRuntime.jsx(RecapTile, { card: c, labels }, c.key)) })
+    ] }) : null,
+    recap && ready ? /* @__PURE__ */ jsxRuntime.jsxs("p", { className: "text-xs text-muted-foreground", children: [
+      labels.updated(new Date(recap.computed_at).toLocaleString()),
+      missing ? ` ${labels.missing(missing)}` : ""
+    ] }) : null,
     open && recap ? /* @__PURE__ */ jsxRuntime.jsx(RecapStory, { recap, brand, onClose: () => setOpen(false), labels: labelOverrides, ...storyProps }) : null
   ] });
 }
-function RecapLauncher({ recap, brand, appKey, labels: labelOverrides, storyProps, className }) {
+function RecapLauncher({
+  recap,
+  brand,
+  appKey,
+  href,
+  spotlight = true,
+  spotlightDelayMs = 900,
+  labels: labelOverrides,
+  storyProps,
+  className
+}) {
   const labels = react.useMemo(() => recapLabels(recap?.locale, labelOverrides), [recap?.locale, labelOverrides]);
-  const [dismissed, setDismissed] = react.useState(true);
+  const [collapsed, setCollapsed] = react.useState(null);
+  const [spot, setSpot] = react.useState(false);
   const [open, setOpen] = react.useState(false);
   const year = recap?.year ?? 0;
+  const has = !!recap && visibleCards(recap).length > 0;
   react.useEffect(() => {
-    if (!year) return;
-    try {
-      setDismissed(window.localStorage.getItem(launcherDismissKey(appKey, year)) === "1");
-    } catch {
-      setDismissed(false);
-    }
-  }, [appKey, year]);
-  if (!recap || visibleCards(recap).length === 0) return null;
-  const dismiss = () => {
-    setDismissed(true);
-    try {
-      window.localStorage.setItem(launcherDismissKey(appKey, year), "1");
-    } catch {
-    }
+    if (!year || !has) return;
+    setCollapsed(readFlag(launcherDismissKey(appKey, year)));
+    if (!spotlight || readFlag(spotlightSeenKey(appKey, year)) || readFlag(recapSeenKey(appKey, year))) return;
+    const t = window.setTimeout(() => setSpot(true), spotlightDelayMs);
+    return () => window.clearTimeout(t);
+  }, [appKey, year, has, spotlight, spotlightDelayMs]);
+  if (!recap || !has) return null;
+  const { bg, fg } = cardColours(brand.theme, 0);
+  const teasers = teaserCards(recap, 3);
+  const play = () => {
+    writeFlag(recapSeenKey(appKey, year));
+    writeFlag(spotlightSeenKey(appKey, year));
+    setSpot(false);
+    setOpen(true);
+  };
+  const closeSpotlight = () => {
+    writeFlag(spotlightSeenKey(appKey, year));
+    setSpot(false);
+  };
+  const collapse = () => {
+    writeFlag(launcherDismissKey(appKey, year));
+    setCollapsed(true);
   };
   return /* @__PURE__ */ jsxRuntime.jsxs(jsxRuntime.Fragment, { children: [
-    !dismissed ? /* @__PURE__ */ jsxRuntime.jsxs("div", { className: `flex items-center gap-3 rounded-lg border bg-card px-4 py-3 text-sm text-card-foreground ${className ?? ""}`, children: [
-      /* @__PURE__ */ jsxRuntime.jsx(lucideReact.CalendarRange, { className: "h-5 w-5 shrink-0 text-primary", "aria-hidden": "true" }),
-      /* @__PURE__ */ jsxRuntime.jsx("span", { className: "min-w-0 flex-1 font-medium", children: labels.ready(recap.label, recap.year) }),
-      /* @__PURE__ */ jsxRuntime.jsx(
-        "button",
-        {
-          type: "button",
-          onClick: () => setOpen(true),
-          className: "rounded-md bg-primary px-3 py-1.5 font-medium text-primary-foreground hover:opacity-90",
-          children: labels.open
-        }
-      ),
-      /* @__PURE__ */ jsxRuntime.jsx("button", { type: "button", onClick: dismiss, "aria-label": labels.close, className: "rounded-md p-1 text-muted-foreground hover:bg-muted", children: /* @__PURE__ */ jsxRuntime.jsx(lucideReact.X, { className: "h-4 w-4" }) })
-    ] }) : null,
+    collapsed === null ? null : collapsed ? /* @__PURE__ */ jsxRuntime.jsxs(
+      "button",
+      {
+        type: "button",
+        onClick: play,
+        className: `inline-flex h-9 w-fit items-center gap-2 rounded-full px-4 text-sm font-semibold shadow-sm hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${className ?? ""}`,
+        style: { background: bg, color: fg, outlineColor: bg },
+        children: [
+          /* @__PURE__ */ jsxRuntime.jsx(lucideReact.Sparkles, { className: "h-4 w-4", "aria-hidden": "true" }),
+          labels.heroTitle(year)
+        ]
+      }
+    ) : /* @__PURE__ */ jsxRuntime.jsxs(
+      "section",
+      {
+        "aria-label": labels.heroTitle(year),
+        className: `relative overflow-hidden rounded-2xl px-5 py-5 sm:px-7 sm:py-6 ${className ?? ""}`,
+        style: { background: bg, color: fg },
+        children: [
+          /* @__PURE__ */ jsxRuntime.jsx(RecapYearMark, { year, fg, className: "-bottom-5 text-[6rem] sm:-bottom-8 sm:text-[9rem]" }),
+          /* @__PURE__ */ jsxRuntime.jsx(
+            "button",
+            {
+              type: "button",
+              onClick: collapse,
+              "aria-label": labels.close,
+              className: "absolute right-3 top-3 rounded-md p-1.5 hover:opacity-70 focus-visible:outline focus-visible:outline-2",
+              style: { color: fg, outlineColor: fg },
+              children: /* @__PURE__ */ jsxRuntime.jsx(lucideReact.X, { className: "h-4 w-4" })
+            }
+          ),
+          /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "relative flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-10", children: [
+            /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "min-w-0 lg:w-80 lg:shrink-0", children: [
+              /* @__PURE__ */ jsxRuntime.jsx("p", { className: "text-xl font-bold leading-tight sm:text-2xl", children: labels.ready(recap.label, year) }),
+              /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "mt-3 flex flex-wrap items-center gap-3", children: [
+                /* @__PURE__ */ jsxRuntime.jsxs(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: play,
+                    className: "inline-flex h-10 items-center gap-2 rounded-full px-5 text-sm font-semibold hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
+                    style: { background: fg, color: bg, outlineColor: fg },
+                    children: [
+                      /* @__PURE__ */ jsxRuntime.jsx(lucideReact.Play, { className: "h-4 w-4", "aria-hidden": "true", fill: "currentColor" }),
+                      labels.playYear
+                    ]
+                  }
+                ),
+                href ? /* @__PURE__ */ jsxRuntime.jsx("a", { href, className: "text-sm font-medium underline underline-offset-4 hover:opacity-80", style: { color: fg }, children: labels.seeAll }) : null
+              ] })
+            ] }),
+            /* @__PURE__ */ jsxRuntime.jsx("div", { className: "min-w-0 flex-1 pr-6", children: /* @__PURE__ */ jsxRuntime.jsx(RecapTeasers, { cards: teasers, fg, size: "sm" }) })
+          ] })
+        ]
+      }
+    ),
+    spot ? /* @__PURE__ */ jsxRuntime.jsx(RecapSpotlight, { recap, brand, labels, onPlay: play, onClose: closeSpotlight }) : null,
     open ? /* @__PURE__ */ jsxRuntime.jsx(RecapStory, { recap, brand, onClose: () => setOpen(false), labels: labelOverrides, ...storyProps }) : null
   ] });
+}
+function RecapSpotlight({ recap, brand, labels, onPlay, onClose }) {
+  const playRef = react.useRef(null);
+  const closeRef = react.useRef(onClose);
+  closeRef.current = onClose;
+  const { bg, fg } = cardColours(brand.theme, 0);
+  react.useEffect(() => {
+    playRef.current?.focus();
+    const onKey = (e) => {
+      if (e.key === "Escape") closeRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  return /* @__PURE__ */ jsxRuntime.jsx("div", { className: "fixed inset-0 z-50 flex items-stretch justify-center bg-black/60 sm:items-center sm:p-6", onClick: onClose, children: /* @__PURE__ */ jsxRuntime.jsxs(
+    "div",
+    {
+      role: "dialog",
+      "aria-modal": "true",
+      "aria-labelledby": "recap-spotlight-title",
+      onClick: (e) => e.stopPropagation(),
+      className: "relative flex w-full flex-col justify-end overflow-hidden px-7 pb-8 pt-16 sm:max-w-lg sm:rounded-3xl sm:pt-10 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95",
+      style: { background: bg, color: fg },
+      children: [
+        /* @__PURE__ */ jsxRuntime.jsx(RecapYearMark, { year: recap.year, fg, className: "-top-6 text-[10rem] sm:-top-10 sm:text-[11rem]" }),
+        /* @__PURE__ */ jsxRuntime.jsx(
+          "button",
+          {
+            type: "button",
+            onClick: onClose,
+            "aria-label": labels.close,
+            className: "absolute right-4 top-4 rounded-md p-1.5 hover:opacity-70 focus-visible:outline focus-visible:outline-2",
+            style: { color: fg, outlineColor: fg },
+            children: /* @__PURE__ */ jsxRuntime.jsx(lucideReact.X, { className: "h-5 w-5" })
+          }
+        ),
+        /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "relative mt-auto flex flex-col gap-6 sm:mt-24", children: [
+          /* @__PURE__ */ jsxRuntime.jsxs("div", { children: [
+            brand.name ? /* @__PURE__ */ jsxRuntime.jsx("p", { className: "text-sm font-medium opacity-80", children: brand.name }) : null,
+            /* @__PURE__ */ jsxRuntime.jsx("h2", { id: "recap-spotlight-title", className: "mt-1 text-3xl font-bold leading-tight tracking-tight", children: labels.ready(recap.label, recap.year) }),
+            /* @__PURE__ */ jsxRuntime.jsx("p", { className: "mt-2 text-base opacity-85", children: labels.spotlightBody })
+          ] }),
+          /* @__PURE__ */ jsxRuntime.jsx(RecapTeasers, { cards: teaserCards(recap, 3), fg, size: "sm" }),
+          /* @__PURE__ */ jsxRuntime.jsxs("div", { className: "flex flex-wrap items-center gap-3", children: [
+            /* @__PURE__ */ jsxRuntime.jsxs(
+              "button",
+              {
+                ref: playRef,
+                type: "button",
+                onClick: onPlay,
+                className: "inline-flex h-12 items-center gap-2 rounded-full px-6 text-base font-semibold hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
+                style: { background: fg, color: bg, outlineColor: fg },
+                children: [
+                  /* @__PURE__ */ jsxRuntime.jsx(lucideReact.Play, { className: "h-5 w-5", "aria-hidden": "true", fill: "currentColor" }),
+                  labels.playYear
+                ]
+              }
+            ),
+            /* @__PURE__ */ jsxRuntime.jsx("button", { type: "button", onClick: onClose, className: "h-12 px-3 text-base font-medium hover:opacity-80", style: { color: fg }, children: labels.notNow })
+          ] })
+        ] })
+      ]
+    }
+  ) });
+}
+function useRecapSeason(now) {
+  const [year, setYear] = react.useState(null);
+  react.useEffect(() => {
+    setYear(recapSeasonYear(now ?? /* @__PURE__ */ new Date()));
+  }, []);
+  return year;
+}
+function useRecapNavBadge(appKey, locale, now) {
+  const [badge, setBadge] = react.useState(void 0);
+  react.useEffect(() => {
+    const year = recapSeasonYear(now ?? /* @__PURE__ */ new Date());
+    setBadge(year !== null && !readFlag(recapSeenKey(appKey, year)) ? recapLabels(locale).badgeNew : void 0);
+  }, [appKey, locale]);
+  return badge;
 }
 
 exports.RECAP_IMAGE_HEIGHT = RECAP_IMAGE_HEIGHT;
@@ -575,7 +858,10 @@ exports.RECAP_MAX_POLLS = RECAP_MAX_POLLS;
 exports.RecapCardFace = RecapCardFace;
 exports.RecapLauncher = RecapLauncher;
 exports.RecapPanel = RecapPanel;
+exports.RecapSpotlight = RecapSpotlight;
 exports.RecapStory = RecapStory;
+exports.RecapTeasers = RecapTeasers;
+exports.RecapYearMark = RecapYearMark;
 exports.asRecap = asRecap;
 exports.cardColours = cardColours;
 exports.cardFileName = cardFileName;
@@ -590,10 +876,16 @@ exports.periodText = periodText;
 exports.recapBrandFromTenant = recapBrandFromTenant;
 exports.recapLabels = recapLabels;
 exports.recapPollDelay = recapPollDelay;
+exports.recapSeasonYear = recapSeasonYear;
+exports.recapSeenKey = recapSeenKey;
 exports.renderRecapCardPng = renderRecapCardPng;
 exports.shareRecapImage = shareRecapImage;
+exports.spotlightSeenKey = spotlightSeenKey;
 exports.statusText = statusText;
+exports.teaserCards = teaserCards;
 exports.textOn = textOn;
+exports.useRecapNavBadge = useRecapNavBadge;
+exports.useRecapSeason = useRecapSeason;
 exports.visibleCards = visibleCards;
 exports.wrapText = wrapText;
 //# sourceMappingURL=index.cjs.map

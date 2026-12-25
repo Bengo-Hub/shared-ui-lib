@@ -10,8 +10,10 @@ import {
   textOn,
   visibleCards,
   wrapText,
+  recapSeasonYear,
+  teaserCards,
 } from './recap-model.ts';
-import type { Recap } from './types.ts';
+import type { Recap, RecapCard } from './types.ts';
 import { RECAP_MAX_POLLS, asRecap, isRecapComputing, normaliseRecapResult, recapPollDelay } from './recap-result.ts';
 
 test('a 202 body is computing, an empty 204 body is no recap', () => {
@@ -90,4 +92,25 @@ test('wrapText breaks on width and trims to the line limit', () => {
 test('file names are safe slugs', () => {
   assert.equal(cardFileName('The Urban Loft Café', 2026, 'top_items'), 'the-urban-loft-caf-2026-top-items.png');
   assert.equal(cardFileName('', 2026, ''), '2026.png');
+});
+
+test('the season promotes December of its own year and January of the year before', () => {
+  assert.equal(recapSeasonYear(new Date(2026, 11, 1)), 2026);
+  assert.equal(recapSeasonYear(new Date(2026, 11, 31)), 2026);
+  assert.equal(recapSeasonYear(new Date(2027, 0, 31)), 2026);
+  assert.equal(recapSeasonYear(new Date(2027, 1, 1)), null);
+  assert.equal(recapSeasonYear(new Date(2026, 10, 30)), null);
+});
+
+test('teasers lead with plain figures and never take a top list', () => {
+  const card = (kind: RecapCard['kind'], key: string) => ({ kind, key, source: 's', title: key, value: 1, display: '1' });
+  const r = { ...recap, cards: [card('peak', 'best_month'), card('top_list', 'top'), card('stat', 'revenue'), card('growth', 'growth'), card('stat', 'orders')] };
+  assert.deepEqual(teaserCards(r, 3).map((c) => c.key), ['revenue', 'growth', 'orders']);
+  assert.deepEqual(teaserCards(r, 5).map((c) => c.key), ['revenue', 'growth', 'orders', 'best_month']);
+  assert.equal(teaserCards(null).length, 0);
+});
+
+test('the change line reads naturally both ways', () => {
+  assert.equal(recapLabels('en').change(12.5), '12.5% up on last year');
+  assert.equal(recapLabels('en').change(-4), '4% down on last year');
 });

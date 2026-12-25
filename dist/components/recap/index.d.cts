@@ -91,6 +91,22 @@ interface RecapLabels {
     ready: (label: string, year: number) => string;
     missing: (sources: string) => string;
     updated: (when: string) => string;
+    /** The main action everywhere: opens the story. */
+    playYear: string;
+    /** The page and spotlight headline. */
+    heroTitle: (year: number) => string;
+    /** One line under the spotlight headline. */
+    spotlightBody: string;
+    notNow: string;
+    /** The banner's link to the full page. */
+    seeAll: string;
+    /** Heading of the page's card list. */
+    highlights: string;
+    /** Nav badge while the season runs and the page has not been visited. */
+    badgeNew: string;
+    /** Change against last year on a growth tile, e.g. "12% up on last year". */
+    change: (pct: number) => string;
+    emptyTitle: (year: number) => string;
 }
 /** The viewer's words for a locale ("sw" or English), with any host overrides laid over. */
 declare function recapLabels(locale?: string, overrides?: Partial<RecapLabels>): RecapLabels;
@@ -117,6 +133,21 @@ declare function wrapText(text: string, maxWidth: number, measure: (s: string) =
 declare function cardFileName(brandName: string, year: number, key: string): string;
 /** The dismiss key of the launcher banner for one year and one app. */
 declare function launcherDismissKey(appKey: string, year: number): string;
+/** Set once the one-time spotlight was shown for that app and year. */
+declare function spotlightSeenKey(appKey: string, year: number): string;
+/** Set once the person opened the recap page or the story for that app and year. */
+declare function recapSeenKey(appKey: string, year: number): string;
+/**
+ * The year a recap season promotes on this date, or null outside it. The default season is the
+ * services' default (httpware recap: provisional from 1 December, launcher until 31 January):
+ * December promotes its own year, January the year before.
+ */
+declare function recapSeasonYear(now?: Date, untilMonth?: number, untilDay?: number): number | null;
+/**
+ * Up to n cards for a teaser row: the plain figures first (stat, growth), then peaks and
+ * milestones, never a top list (it needs room). Keeps the service's order within each group.
+ */
+declare function teaserCards(r: Recap | null | undefined, n?: number): RecapCard[];
 
 /**
  * The recap branding of a tenant from shared-ui-lib's tenant branding (useTenantBranding),
@@ -221,29 +252,89 @@ interface RecapPanelProps {
     sourceNames?: Record<string, string>;
     labels?: Partial<RecapLabels>;
     storyProps?: Partial<Pick<RecapStoryProps, 'autoAdvanceMs' | 'shareUrl' | 'onShareResult'>>;
+    /** Same key as the app's RecapLauncher and nav badge: opening the page clears the "New" badge. */
+    appKey?: string;
     className?: string;
 }
 /**
- * A page section for a year in review with loading, error, empty and refresh states, a year
- * picker and an Open button that shows the story. Hosts pass their own query state in.
+ * The Year in Review page. Read like an F: the headline and the main action on the first line
+ * of a brand-coloured hero, the three headline figures on the second, then the rest of the
+ * highlights in a column to scan down. Loading, error, empty and refresh states are built in;
+ * hosts pass their query state in.
  */
-declare function RecapPanel({ recap, brand, loading, error, onRetry, onRefresh, refreshing, years, year, onYearChange, sourceNames, labels: labelOverrides, storyProps, className, }: RecapPanelProps): react_jsx_runtime.JSX.Element;
+declare function RecapPanel({ recap, brand, loading, error, onRetry, onRefresh, refreshing, years, year, onYearChange, sourceNames, labels: labelOverrides, storyProps, appKey, className, }: RecapPanelProps): react_jsx_runtime.JSX.Element;
 
 interface RecapLauncherProps {
-    /** The recap of the year the service promotes now (its launcher year); null hides the banner. */
+    /** The recap of the year the service promotes now (its launcher year); null hides everything. */
     recap?: Recap | null;
     brand: RecapBrand;
-    /** Keeps the dismissal per app, e.g. "pos" or "inventory". */
+    /** Keeps the dismissal and the spotlight per app, e.g. "pos" or "treasury". */
     appKey: string;
+    /** The app's Year in Review page; adds a "See every highlight" link. */
+    href?: string;
+    /**
+     * Opens a one-time dialog the first time the person lands here in the season (default true).
+     * Put the launcher on the app's home page only, so the dialog never interrupts a task.
+     */
+    spotlight?: boolean;
+    /** Milliseconds before the spotlight opens, so the page paints first. Default 900. */
+    spotlightDelayMs?: number;
     labels?: Partial<RecapLabels>;
     storyProps?: Partial<Pick<RecapStoryProps, 'autoAdvanceMs' | 'shareUrl' | 'onShareResult'>>;
     className?: string;
 }
 /**
- * A slim banner ("Your 2026 Year in Review is ready") that opens the story. The service
- * decides the season (it only returns a recap between its provisional day and launcher end);
- * the user can dismiss the banner for that year.
+ * The season's way in, for the top of an app's home page (the first line a person reads):
+ * a brand-coloured banner with the year's headline figures and a Play button. Closing it
+ * leaves a small chip in its place, so the recap is never more than one click away while the
+ * season runs. The first visit in the season also opens a one-time spotlight dialog.
  */
-declare function RecapLauncher({ recap, brand, appKey, labels: labelOverrides, storyProps, className }: RecapLauncherProps): react_jsx_runtime.JSX.Element | null;
+declare function RecapLauncher({ recap, brand, appKey, href, spotlight, spotlightDelayMs, labels: labelOverrides, storyProps, className, }: RecapLauncherProps): react_jsx_runtime.JSX.Element | null;
+interface RecapSpotlightProps {
+    recap: Recap;
+    brand: RecapBrand;
+    labels: RecapLabels;
+    onPlay: () => void;
+    onClose: () => void;
+}
+/**
+ * The one-time "your year is ready" dialog: full screen on a phone, centred over a dimmed page
+ * on a desktop. Escape or "Not now" closes it; RecapLauncher shows it once per app and year.
+ */
+declare function RecapSpotlight({ recap, brand, labels, onPlay, onClose }: RecapSpotlightProps): react_jsx_runtime.JSX.Element;
 
-export { RECAP_IMAGE_HEIGHT, RECAP_IMAGE_WIDTH, RECAP_MAX_POLLS, type Recap, type RecapBrand, type RecapCard, RecapCardFace, type RecapCardKind, type RecapComputing, type RecapItem, type RecapLabels, RecapLauncher, type RecapLauncherProps, type RecapMissingSource, RecapPanel, type RecapPanelProps, type RecapResult, type RecapScope, type RecapShareResult, RecapStory, type RecapStoryProps, type RecapTheme, asRecap, cardColours, cardFileName, clampIndex, downloadBlob, isRecapComputing, launcherDismissKey, luminance, normaliseRecapResult, paintRecapCard, periodText, recapBrandFromTenant, recapLabels, recapPollDelay, renderRecapCardPng, shareRecapImage, statusText, textOn, visibleCards, wrapText };
+/**
+ * The year set very large at the right edge of a brand surface, cropped by it. It is the one
+ * bold element of the recap surfaces; everything around it stays quiet. Decorative only.
+ */
+declare function RecapYearMark({ year, fg, className }: {
+    year: number;
+    fg: string;
+    className?: string;
+}): react_jsx_runtime.JSX.Element;
+/**
+ * A row of headline figures on a brand surface: the number large, what it counts small under it.
+ * Used by the page hero, the dashboard banner and the spotlight, so the first numbers a person
+ * sees are always the same ones.
+ */
+declare function RecapTeasers({ cards, fg, size }: {
+    cards: RecapCard[];
+    fg: string;
+    size?: 'sm' | 'md';
+}): react_jsx_runtime.JSX.Element | null;
+
+/**
+ * The recap year while the season runs (December for the running year, January for the year
+ * just closed), else null. Sidebars use it to lift the Year in Review item into their first
+ * group for the season. Read after mount, so server and client render the same first frame.
+ */
+declare function useRecapSeason(now?: Date): number | null;
+/**
+ * The nav item's badge for the app's Year in Review page: "New" while the season runs
+ * (1 December to 31 January by default) until the person opens the page or plays the story,
+ * then nothing. Pass the result as the sidebar item's badge. Read after mount, so server and
+ * client render the same first frame.
+ */
+declare function useRecapNavBadge(appKey: string, locale?: string, now?: Date): string | undefined;
+
+export { RECAP_IMAGE_HEIGHT, RECAP_IMAGE_WIDTH, RECAP_MAX_POLLS, type Recap, type RecapBrand, type RecapCard, RecapCardFace, type RecapCardKind, type RecapComputing, type RecapItem, type RecapLabels, RecapLauncher, type RecapLauncherProps, type RecapMissingSource, RecapPanel, type RecapPanelProps, type RecapResult, type RecapScope, type RecapShareResult, RecapSpotlight, type RecapSpotlightProps, RecapStory, type RecapStoryProps, RecapTeasers, type RecapTheme, RecapYearMark, asRecap, cardColours, cardFileName, clampIndex, downloadBlob, isRecapComputing, launcherDismissKey, luminance, normaliseRecapResult, paintRecapCard, periodText, recapBrandFromTenant, recapLabels, recapPollDelay, recapSeasonYear, recapSeenKey, renderRecapCardPng, shareRecapImage, spotlightSeenKey, statusText, teaserCards, textOn, useRecapNavBadge, useRecapSeason, visibleCards, wrapText };
