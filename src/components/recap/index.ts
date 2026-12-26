@@ -24,6 +24,10 @@ export {
   recapSeenKey,
   recapSeasonYear,
   teaserCards,
+  readFlag,
+  writeFlag,
+  subscribeRecapFlags,
+  RECAP_FLAG_EVENT,
   type RecapLabels,
 } from './recap-model';
 export { recapBrandFromTenant } from './recap-brand';

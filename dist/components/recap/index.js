@@ -172,7 +172,10 @@ function teaserCards(r, n = 3) {
   const rest = cards.filter((c) => c.kind !== "stat" && c.kind !== "growth");
   return [...first, ...rest].slice(0, n);
 }
+var RECAP_FLAG_EVENT = "recap-flag";
+var pageFlags = /* @__PURE__ */ new Set();
 function readFlag(key) {
+  if (pageFlags.has(key)) return true;
   try {
     return typeof window !== "undefined" && window.localStorage.getItem(key) === "1";
   } catch {
@@ -180,10 +183,23 @@ function readFlag(key) {
   }
 }
 function writeFlag(key) {
+  pageFlags.add(key);
+  if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(key, "1");
   } catch {
   }
+  window.dispatchEvent(new CustomEvent(RECAP_FLAG_EVENT, { detail: key }));
+}
+function subscribeRecapFlags(listener) {
+  if (typeof window === "undefined") return () => {
+  };
+  window.addEventListener(RECAP_FLAG_EVENT, listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    window.removeEventListener(RECAP_FLAG_EVENT, listener);
+    window.removeEventListener("storage", listener);
+  };
 }
 
 // src/components/recap/recap-brand.ts
@@ -845,11 +861,14 @@ function useRecapNavBadge(appKey, locale, now) {
   const [badge, setBadge] = useState(void 0);
   useEffect(() => {
     const year = recapSeasonYear(now ?? /* @__PURE__ */ new Date());
-    setBadge(year !== null && !readFlag(recapSeenKey(appKey, year)) ? recapLabels(locale).badgeNew : void 0);
+    const read = () => setBadge(year !== null && !readFlag(recapSeenKey(appKey, year)) ? recapLabels(locale).badgeNew : void 0);
+    read();
+    if (year === null) return void 0;
+    return subscribeRecapFlags(read);
   }, [appKey, locale]);
   return badge;
 }
 
-export { RECAP_IMAGE_HEIGHT, RECAP_IMAGE_WIDTH, RECAP_MAX_POLLS, RecapCardFace, RecapLauncher, RecapPanel, RecapSpotlight, RecapStory, RecapTeasers, RecapYearMark, asRecap, cardColours, cardFileName, clampIndex, downloadBlob, isRecapComputing, launcherDismissKey, luminance, normaliseRecapResult, paintRecapCard, periodText, recapBrandFromTenant, recapLabels, recapPollDelay, recapSeasonYear, recapSeenKey, renderRecapCardPng, shareRecapImage, spotlightSeenKey, statusText, teaserCards, textOn, useRecapNavBadge, useRecapSeason, visibleCards, wrapText };
+export { RECAP_FLAG_EVENT, RECAP_IMAGE_HEIGHT, RECAP_IMAGE_WIDTH, RECAP_MAX_POLLS, RecapCardFace, RecapLauncher, RecapPanel, RecapSpotlight, RecapStory, RecapTeasers, RecapYearMark, asRecap, cardColours, cardFileName, clampIndex, downloadBlob, isRecapComputing, launcherDismissKey, luminance, normaliseRecapResult, paintRecapCard, periodText, readFlag, recapBrandFromTenant, recapLabels, recapPollDelay, recapSeasonYear, recapSeenKey, renderRecapCardPng, shareRecapImage, spotlightSeenKey, statusText, subscribeRecapFlags, teaserCards, textOn, useRecapNavBadge, useRecapSeason, visibleCards, wrapText, writeFlag };
 //# sourceMappingURL=index.js.map
 //# sourceMappingURL=index.js.map

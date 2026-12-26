@@ -254,8 +254,15 @@ export function teaserCards(r: Recap | null | undefined, n = 3): RecapCard[] {
   return [...first, ...rest].slice(0, n);
 }
 
-/** Reads a stored flag; private mode or no window reads as unset. */
+/** The window event writeFlag fires, so views already on screen (the nav badge) update in the same tab. */
+export const RECAP_FLAG_EVENT = 'recap-flag';
+
+// Flags written in this page's lifetime, so private mode still remembers them until reload.
+const pageFlags = new Set<string>();
+
+/** Reads a stored flag; private mode or no window reads as unset unless this page wrote it. */
 export function readFlag(key: string): boolean {
+  if (pageFlags.has(key)) return true;
   try {
     return typeof window !== 'undefined' && window.localStorage.getItem(key) === '1';
   } catch {
@@ -263,11 +270,28 @@ export function readFlag(key: string): boolean {
   }
 }
 
-/** Stores a flag; private mode simply forgets it. */
+/** Stores a flag and tells this tab's listeners; private mode forgets it on reload. */
 export function writeFlag(key: string): void {
+  pageFlags.add(key);
+  if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(key, '1');
   } catch {
     // private mode: the prompt may come back next visit
   }
+  window.dispatchEvent(new CustomEvent(RECAP_FLAG_EVENT, { detail: key }));
+}
+
+/**
+ * Calls listener when a recap flag changes: written in this tab (RECAP_FLAG_EVENT) or in
+ * another tab (the storage event). Returns the unsubscribe; a no-op without a window.
+ */
+export function subscribeRecapFlags(listener: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  window.addEventListener(RECAP_FLAG_EVENT, listener);
+  window.addEventListener('storage', listener);
+  return () => {
+    window.removeEventListener(RECAP_FLAG_EVENT, listener);
+    window.removeEventListener('storage', listener);
+  };
 }

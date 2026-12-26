@@ -12,6 +12,10 @@ import {
   wrapText,
   recapSeasonYear,
   teaserCards,
+  readFlag,
+  writeFlag,
+  subscribeRecapFlags,
+  recapSeenKey,
 } from './recap-model.ts';
 import type { Recap, RecapCard } from './types.ts';
 import { RECAP_MAX_POLLS, asRecap, isRecapComputing, normaliseRecapResult, recapPollDelay } from './recap-result.ts';
@@ -113,4 +117,36 @@ test('teasers lead with plain figures and never take a top list', () => {
 test('the change line reads naturally both ways', () => {
   assert.equal(recapLabels('en').change(12.5), '12.5% up on last year');
   assert.equal(recapLabels('en').change(-4), '4% down on last year');
+});
+
+test('a written flag reads back without a window, so private mode keeps it until reload', () => {
+  const key = recapSeenKey('test-no-window', 2026);
+  assert.equal(readFlag(key), false);
+  writeFlag(key);
+  assert.equal(readFlag(key), true);
+  assert.doesNotThrow(() => subscribeRecapFlags(() => {})());
+});
+
+test('writing a flag tells this tab, another tab tells it through storage, unsubscribe stops both', () => {
+  const store = new Map<string, string>();
+  const fake = Object.assign(new EventTarget(), {
+    localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) },
+  });
+  const g = globalThis as { window?: unknown };
+  g.window = fake;
+  try {
+    let calls = 0;
+    const off = subscribeRecapFlags(() => calls++);
+    const key = recapSeenKey('test-window', 2026);
+    writeFlag(key);
+    assert.equal(store.get(key), '1');
+    assert.equal(calls, 1);
+    fake.dispatchEvent(new Event('storage'));
+    assert.equal(calls, 2);
+    off();
+    writeFlag(recapSeenKey('test-window', 2027));
+    assert.equal(calls, 2);
+  } finally {
+    delete g.window;
+  }
 });

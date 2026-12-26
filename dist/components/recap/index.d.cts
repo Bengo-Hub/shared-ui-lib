@@ -148,6 +148,17 @@ declare function recapSeasonYear(now?: Date, untilMonth?: number, untilDay?: num
  * milestones, never a top list (it needs room). Keeps the service's order within each group.
  */
 declare function teaserCards(r: Recap | null | undefined, n?: number): RecapCard[];
+/** The window event writeFlag fires, so views already on screen (the nav badge) update in the same tab. */
+declare const RECAP_FLAG_EVENT = "recap-flag";
+/** Reads a stored flag; private mode or no window reads as unset unless this page wrote it. */
+declare function readFlag(key: string): boolean;
+/** Stores a flag and tells this tab's listeners; private mode forgets it on reload. */
+declare function writeFlag(key: string): void;
+/**
+ * Calls listener when a recap flag changes: written in this tab (RECAP_FLAG_EVENT) or in
+ * another tab (the storage event). Returns the unsubscribe; a no-op without a window.
+ */
+declare function subscribeRecapFlags(listener: () => void): () => void;
 
 /**
  * The recap branding of a tenant from shared-ui-lib's tenant branding (useTenantBranding),
@@ -333,8 +344,9 @@ declare function useRecapSeason(now?: Date): number | null;
  * The nav item's badge for the app's Year in Review page: "New" while the season runs
  * (1 December to 31 January by default) until the person opens the page or plays the story,
  * then nothing. Pass the result as the sidebar item's badge. Read after mount, so server and
- * client render the same first frame.
+ * client render the same first frame, and read again whenever a recap flag changes, so the
+ * badge clears the moment the page or story is opened, in this tab or another.
  */
 declare function useRecapNavBadge(appKey: string, locale?: string, now?: Date): string | undefined;
 
-export { RECAP_IMAGE_HEIGHT, RECAP_IMAGE_WIDTH, RECAP_MAX_POLLS, type Recap, type RecapBrand, type RecapCard, RecapCardFace, type RecapCardKind, type RecapComputing, type RecapItem, type RecapLabels, RecapLauncher, type RecapLauncherProps, type RecapMissingSource, RecapPanel, type RecapPanelProps, type RecapResult, type RecapScope, type RecapShareResult, RecapSpotlight, type RecapSpotlightProps, RecapStory, type RecapStoryProps, RecapTeasers, type RecapTheme, RecapYearMark, asRecap, cardColours, cardFileName, clampIndex, downloadBlob, isRecapComputing, launcherDismissKey, luminance, normaliseRecapResult, paintRecapCard, periodText, recapBrandFromTenant, recapLabels, recapPollDelay, recapSeasonYear, recapSeenKey, renderRecapCardPng, shareRecapImage, spotlightSeenKey, statusText, teaserCards, textOn, useRecapNavBadge, useRecapSeason, visibleCards, wrapText };
+export { RECAP_FLAG_EVENT, RECAP_IMAGE_HEIGHT, RECAP_IMAGE_WIDTH, RECAP_MAX_POLLS, type Recap, type RecapBrand, type RecapCard, RecapCardFace, type RecapCardKind, type RecapComputing, type RecapItem, type RecapLabels, RecapLauncher, type RecapLauncherProps, type RecapMissingSource, RecapPanel, type RecapPanelProps, type RecapResult, type RecapScope, type RecapShareResult, RecapSpotlight, type RecapSpotlightProps, RecapStory, type RecapStoryProps, RecapTeasers, type RecapTheme, RecapYearMark, asRecap, cardColours, cardFileName, clampIndex, downloadBlob, isRecapComputing, launcherDismissKey, luminance, normaliseRecapResult, paintRecapCard, periodText, readFlag, recapBrandFromTenant, recapLabels, recapPollDelay, recapSeasonYear, recapSeenKey, renderRecapCardPng, shareRecapImage, spotlightSeenKey, statusText, subscribeRecapFlags, teaserCards, textOn, useRecapNavBadge, useRecapSeason, visibleCards, wrapText, writeFlag };
