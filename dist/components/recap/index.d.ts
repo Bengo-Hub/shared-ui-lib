@@ -1,4 +1,4 @@
-import { T as TenantBrand } from '../../tenant-api-R819Srgn.js';
+import { T as TenantBrand } from '../../tenant-api-D9A1iizE.js';
 import * as react_jsx_runtime from 'react/jsx-runtime';
 import '../../service-name-0V_rOWyS.js';
 

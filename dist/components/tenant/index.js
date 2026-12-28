@@ -194,10 +194,7 @@ function parseBrandFromTenant(t) {
     serviceBranding: serviceBrandingMap(t.metadata)
   };
 }
-async function fetchTenantBySlug(slug, authApiBase, cache = defaultTenantCacheAdapter, onFresh) {
-  if (!slug) return null;
-  const url = `${authApiBase}/api/v1/tenants/by-slug/${encodeURIComponent(slug)}`;
-  const cacheKey = kvKey("tenant-brand", slug);
+async function cacheFirst(url, cacheKey, slug, parse, cache, onFresh) {
   const refresh = async () => {
     const res = await fetch(url, {
       method: "GET",
@@ -205,10 +202,10 @@ async function fetchTenantBySlug(slug, authApiBase, cache = defaultTenantCacheAd
       signal: typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(8e3) : void 0
     });
     if (!res.ok) return null;
-    const brand = parseBrandFromTenant(await res.json());
-    if (brand) await cache.setKV(cacheKey, slug, brand).catch(() => {
+    const value = parse(await res.json());
+    await cache.setKV(cacheKey, slug, value).catch(() => {
     });
-    return brand;
+    return value;
   };
   try {
     const cached = await cache.getKV(cacheKey).catch(() => void 0);
@@ -223,6 +220,72 @@ async function fetchTenantBySlug(slug, authApiBase, cache = defaultTenantCacheAd
   } catch {
     return await cache.getKV(cacheKey).catch(() => void 0) ?? null;
   }
+}
+async function fetchTenantBySlug(slug, authApiBase, cache = defaultTenantCacheAdapter, onFresh) {
+  if (!slug) return null;
+  return cacheFirst(
+    `${authApiBase}/api/v1/tenants/by-slug/${encodeURIComponent(slug)}`,
+    kvKey("tenant-brand", slug),
+    slug,
+    (body) => parseBrandFromTenant(body),
+    cache,
+    onFresh
+  );
+}
+
+// src/components/tenant/outlet-brand-model.ts
+function parseOutletBrands(body) {
+  const wrapped = body;
+  const list = Array.isArray(body) ? body : wrapped?.data ?? wrapped?.outlets;
+  const out = {};
+  if (!Array.isArray(list)) return out;
+  for (const o of list) {
+    if (o?.id && o.effective_brand) out[o.id] = o.effective_brand;
+  }
+  return out;
+}
+function withOutletBrand(tenant, outlet) {
+  if (!outlet) return tenant;
+  const ownLogo = !!outlet.logo_url && outlet.logo_url !== tenant.logoUrl;
+  const ownName = !!outlet.name && outlet.name !== tenant.name;
+  return {
+    ...tenant,
+    ...ownLogo && { logoUrl: outlet.logo_url, logoDarkUrl: null },
+    ...ownName && { name: outlet.name, orgName: outlet.name, serviceBranding: void 0 },
+    primaryColor: outlet.colors?.primary || tenant.primaryColor,
+    secondaryColor: outlet.colors?.secondary || tenant.secondaryColor,
+    ...outlet.contact_email && { contactEmail: outlet.contact_email }
+  };
+}
+
+// src/components/tenant/outlet-brand.ts
+async function fetchOutletBrands(slug, authApiBase, cache = defaultTenantCacheAdapter, onFresh) {
+  if (!slug) return null;
+  return cacheFirst(
+    `${authApiBase}/api/v1/tenants/${encodeURIComponent(slug)}/outlets`,
+    kvKey("outlet-brands", slug),
+    slug,
+    parseOutletBrands,
+    cache,
+    onFresh
+  );
+}
+function useOutletBrand(tenant, options) {
+  const { slug, authApiBase, cache } = options;
+  const outletId = options.outletId && options.outletId !== "all" ? options.outletId : "";
+  const queryClient = useQueryClient();
+  const queryKey = useMemo(() => ["tenant", slug, "outlet-brands"], [slug]);
+  const { data } = useQuery({
+    queryKey,
+    queryFn: () => fetchOutletBrands(slug, authApiBase, cache, (fresh) => {
+      queryClient.setQueryData(queryKey, fresh);
+    }),
+    staleTime: 6 * 60 * 60 * 1e3,
+    enabled: !!slug && !!outletId,
+    retry: 1
+  });
+  const outlet = outletId ? data?.[outletId] : void 0;
+  return useMemo(() => withOutletBrand(tenant, outlet), [tenant, outlet]);
 }
 function hexToRgbTriplet(hex) {
   const t = hex.replace(/^#/, "").trim();
@@ -291,6 +354,7 @@ var FALLBACK_SECONDARY = "#4f46e5";
 function TenantBrandingProvider({
   children,
   slug,
+  outletId,
   authApiBase,
   cache = defaultTenantCacheAdapter,
   defaultPrimaryColor = FALLBACK_PRIMARY,
@@ -331,13 +395,14 @@ function TenantBrandingProvider({
     // to ride out a single dropped request.
     retry: 1
   });
-  const effectiveBrand = useMemo(() => {
+  const tenantBrand = useMemo(() => {
     if (tenant) return tenant;
     if (!isLoading && !tenant && slug) {
       return { ...DEFAULT_BRAND, slug, name: slug, orgName: slug };
     }
     return DEFAULT_BRAND;
   }, [tenant, isLoading, slug, DEFAULT_BRAND]);
+  const effectiveBrand = useOutletBrand(tenantBrand, { slug, outletId, authApiBase, cache });
   useMemo(() => {
     if (!applyCssVariables) return;
     if (typeof window !== "undefined") {
@@ -988,6 +1053,6 @@ function TenantAppSidebar({ brand, appName, serviceKey, ...rest }) {
   return /* @__PURE__ */ jsx(AppSidebar, { ...rest, brand: resolved });
 }
 
-export { TenantAppSidebar, TenantBrandingProvider, defaultTenantCacheAdapter, fetchTenantBySlug, kvKey, parseBrandFromTenant, readableForegroundHsl, serviceAppName, serviceBrandingEntry, serviceBrandingFor, serviceBrandingMap, serviceFullName, serviceShortName, tenantBrandWord, useTenantBranding };
+export { TenantAppSidebar, TenantBrandingProvider, defaultTenantCacheAdapter, fetchOutletBrands, fetchTenantBySlug, kvKey, parseBrandFromTenant, parseOutletBrands, readableForegroundHsl, serviceAppName, serviceBrandingEntry, serviceBrandingFor, serviceBrandingMap, serviceFullName, serviceShortName, tenantBrandWord, useOutletBrand, useTenantBranding, withOutletBrand };
 //# sourceMappingURL=index.js.map
 //# sourceMappingURL=index.js.map

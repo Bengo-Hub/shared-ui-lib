@@ -4,6 +4,7 @@ import { createContext, ReactNode, useContext, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchTenantBySlug, serviceBrandingFor, type TenantBrand } from './tenant-api';
 import { defaultTenantCacheAdapter, type TenantCacheAdapter } from './kv-cache';
+import { useOutletBrand } from './outlet-brand';
 import { serviceAppName } from '../branding/service-name';
 
 function hexToRgbTriplet(hex: string): string {
@@ -100,6 +101,11 @@ export interface TenantBrandingProviderProps {
   children: ReactNode;
   /** Tenant URL slug. The host app resolves this itself (e.g. via `useParams()`); this module never reads the router. */
   slug: string;
+  /**
+   * The outlet being looked at, from the host app's outlet switcher. An outlet with its own logo,
+   * colours or name is shown with them; empty, null or "all" shows the tenant's.
+   */
+  outletId?: string | null;
   /** Host app's own resolved auth-api base URL. This module never reads `process.env` itself. */
   authApiBase: string;
   /** Cache adapter. Defaults to the dependency-free native-IndexedDB adapter; pass your own (e.g. a Dexie-backed one) to reuse an existing cache instead of running a second one. */
@@ -122,6 +128,7 @@ export interface TenantBrandingProviderProps {
 export function TenantBrandingProvider({
   children,
   slug,
+  outletId,
   authApiBase,
   cache = defaultTenantCacheAdapter,
   defaultPrimaryColor = FALLBACK_PRIMARY,
@@ -169,7 +176,7 @@ export function TenantBrandingProvider({
     retry: 1,
   });
 
-  const effectiveBrand = useMemo(() => {
+  const tenantBrand = useMemo<TenantBrand>(() => {
     if (tenant) return tenant;
     if (!isLoading && !tenant && slug) {
       // Resolved with nothing found: fall back to the URL slug as the displayed name rather
@@ -178,6 +185,7 @@ export function TenantBrandingProvider({
     }
     return DEFAULT_BRAND;
   }, [tenant, isLoading, slug, DEFAULT_BRAND]);
+  const effectiveBrand = useOutletBrand(tenantBrand, { slug, outletId, authApiBase, cache });
 
   useMemo(() => {
     if (!applyCssVariables) return;

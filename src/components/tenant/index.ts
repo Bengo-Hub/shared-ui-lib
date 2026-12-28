@@ -21,6 +21,8 @@ export {
   defaultTenantCacheAdapter,
   type TenantCacheAdapter,
 } from './kv-cache';
+export { fetchOutletBrands, useOutletBrand, type UseOutletBrandOptions } from './outlet-brand';
+export { parseOutletBrands, withOutletBrand, type OutletBrand, type OutletBrands } from './outlet-brand-model';
 export {
   TenantBrandingProvider,
   useTenantBranding,

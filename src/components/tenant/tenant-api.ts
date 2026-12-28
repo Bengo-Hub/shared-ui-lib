@@ -106,46 +106,32 @@ export function parseBrandFromTenant(t: TenantResponse): TenantBrand {
 }
 
 /**
- * Cache-first, background-refresh tenant lookup: a cached hit paints instantly (branding
- * survives offline reloads / weak wifi) while a fresh fetch refreshes the cache for next time.
- * On a cache miss, waits on the network fetch (bounded by an 8s AbortSignal timeout so a
- * slow/unreachable auth-api can't leave a caller's loading state stuck indefinitely).
- *
- * @param slug Tenant URL slug. Empty/falsy resolves to `null` immediately.
- * @param authApiBase Host app's own resolved auth-api base URL (this module never reads
- *   `process.env` itself).
- * @param cache Optional cache adapter. Defaults to the dependency-free native-IndexedDB
- *   adapter; pass your own to reuse an existing cache (e.g. pos-ui's Dexie-backed one).
- * @param onFresh Optional callback invoked with the network-refreshed brand once the
- *   background refresh (fired after a cache hit) resolves. Without this, a stale cached
- *   value (e.g. captured before a tenant's logo/colors were ever set) would be re-served
- *   verbatim on every subsequent call forever — the refresh updated the KV cache for a
- *   "next call" that itself always hits the same stale-serving cache-first branch, so the
- *   UI never actually caught up. Callers (e.g. TenantBrandingProvider) should use this to
- *   push the fresh value into whatever reactive state is driving the UI.
+ * Cache-first read of a public auth-api document: a cached hit returns at once (branding survives
+ * offline reloads and weak wifi) while a fresh fetch updates the cache and is handed to `onFresh`,
+ * so the caller can show it. On a cache miss it waits for the network, at most 8s. Null when
+ * neither has it.
  */
-export async function fetchTenantBySlug(
+export async function cacheFirst<T>(
+  url: string,
+  cacheKey: string,
   slug: string,
-  authApiBase: string,
-  cache: TenantCacheAdapter = defaultTenantCacheAdapter,
-  onFresh?: (brand: TenantBrand) => void
-): Promise<TenantBrand | null> {
-  if (!slug) return null;
-  const url = `${authApiBase}/api/v1/tenants/by-slug/${encodeURIComponent(slug)}`;
-  const cacheKey = kvKey('tenant-brand', slug);
-  const refresh = async (): Promise<TenantBrand | null> => {
+  parse: (body: unknown) => T,
+  cache: TenantCacheAdapter,
+  onFresh?: (value: T) => void
+): Promise<T | null> {
+  const refresh = async (): Promise<T | null> => {
     const res = await fetch(url, {
       method: 'GET',
       headers: { Accept: 'application/json' },
       signal: typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(8000) : undefined,
     });
     if (!res.ok) return null;
-    const brand = parseBrandFromTenant((await res.json()) as TenantResponse);
-    if (brand) await cache.setKV(cacheKey, slug, brand).catch(() => {});
-    return brand;
+    const value = parse(await res.json());
+    await cache.setKV(cacheKey, slug, value).catch(() => {});
+    return value;
   };
   try {
-    const cached = await cache.getKV<TenantBrand>(cacheKey).catch(() => undefined);
+    const cached = await cache.getKV<T>(cacheKey).catch(() => undefined);
     if (cached) {
       void refresh()
         .then((fresh) => {
@@ -156,6 +142,34 @@ export async function fetchTenantBySlug(
     }
     return await refresh();
   } catch {
-    return (await cache.getKV<TenantBrand>(cacheKey).catch(() => undefined)) ?? null;
+    return (await cache.getKV<T>(cacheKey).catch(() => undefined)) ?? null;
   }
+}
+
+/**
+ * The tenant's brand by slug (see cacheFirst).
+ *
+ * @param slug Tenant URL slug. Empty/falsy resolves to `null` immediately.
+ * @param authApiBase Host app's own resolved auth-api base URL (this module never reads
+ *   `process.env` itself).
+ * @param cache Optional cache adapter. Defaults to the dependency-free native-IndexedDB
+ *   adapter; pass your own to reuse an existing cache (e.g. pos-ui's Dexie-backed one).
+ * @param onFresh Called with the network's answer after a cache hit. Push it into the state that
+ *   drives the UI, or a brand cached before the tenant set its logo is shown forever.
+ */
+export async function fetchTenantBySlug(
+  slug: string,
+  authApiBase: string,
+  cache: TenantCacheAdapter = defaultTenantCacheAdapter,
+  onFresh?: (brand: TenantBrand) => void
+): Promise<TenantBrand | null> {
+  if (!slug) return null;
+  return cacheFirst(
+    `${authApiBase}/api/v1/tenants/by-slug/${encodeURIComponent(slug)}`,
+    kvKey('tenant-brand', slug),
+    slug,
+    (body) => parseBrandFromTenant(body as TenantResponse),
+    cache,
+    onFresh
+  );
 }

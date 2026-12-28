@@ -1,4 +1,4 @@
-import { S as ServiceBrandingEntry } from './service-name-0V_rOWyS.cjs';
+import { S as ServiceBrandingEntry } from './service-name-0V_rOWyS.js';
 
 /**
  * Dependency-free tenant-brand cache backed by native IndexedDB.
@@ -93,23 +93,15 @@ interface TenantBrand {
 declare function serviceBrandingFor(brand: Pick<TenantBrand, 'serviceBranding'> | null | undefined, service: string): ServiceBrandingEntry | null;
 declare function parseBrandFromTenant(t: TenantResponse): TenantBrand;
 /**
- * Cache-first, background-refresh tenant lookup: a cached hit paints instantly (branding
- * survives offline reloads / weak wifi) while a fresh fetch refreshes the cache for next time.
- * On a cache miss, waits on the network fetch (bounded by an 8s AbortSignal timeout so a
- * slow/unreachable auth-api can't leave a caller's loading state stuck indefinitely).
+ * The tenant's brand by slug (see cacheFirst).
  *
  * @param slug Tenant URL slug. Empty/falsy resolves to `null` immediately.
  * @param authApiBase Host app's own resolved auth-api base URL (this module never reads
  *   `process.env` itself).
  * @param cache Optional cache adapter. Defaults to the dependency-free native-IndexedDB
  *   adapter; pass your own to reuse an existing cache (e.g. pos-ui's Dexie-backed one).
- * @param onFresh Optional callback invoked with the network-refreshed brand once the
- *   background refresh (fired after a cache hit) resolves. Without this, a stale cached
- *   value (e.g. captured before a tenant's logo/colors were ever set) would be re-served
- *   verbatim on every subsequent call forever — the refresh updated the KV cache for a
- *   "next call" that itself always hits the same stale-serving cache-first branch, so the
- *   UI never actually caught up. Callers (e.g. TenantBrandingProvider) should use this to
- *   push the fresh value into whatever reactive state is driving the UI.
+ * @param onFresh Called with the network's answer after a cache hit. Push it into the state that
+ *   drives the UI, or a brand cached before the tenant set its logo is shown forever.
  */
 declare function fetchTenantBySlug(slug: string, authApiBase: string, cache?: TenantCacheAdapter, onFresh?: (brand: TenantBrand) => void): Promise<TenantBrand | null>;
 
