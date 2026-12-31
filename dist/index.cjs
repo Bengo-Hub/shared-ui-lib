@@ -5347,13 +5347,14 @@ function isValidTimeZone(zone) {
   validity.set(zone, ok);
   return ok;
 }
+var NOT_A_PLACE = /^(etc\/)?(utc|gmt|uct|universal|zulu)$/i;
 function resolveTimeZone(user, tenant) {
-  const candidates = [user?.profile?.timezone, user?.timezone, tenant?.timezone];
-  for (const zone of candidates) {
+  for (const zone of [user?.profile?.timezone, user?.timezone]) {
     const trimmed = typeof zone === "string" ? zone.trim() : zone;
-    if (isValidTimeZone(trimmed)) return trimmed;
+    if (isValidTimeZone(trimmed) && !NOT_A_PLACE.test(trimmed)) return trimmed;
   }
-  return DEFAULT_TIME_ZONE;
+  const tenantZone = tenant?.timezone?.trim();
+  return isValidTimeZone(tenantZone) ? tenantZone : DEFAULT_TIME_ZONE;
 }
 var STORE_KEY = /* @__PURE__ */ Symbol.for("@bengo-hub/shared-ui-lib/time-zone");
 function store() {
@@ -5377,7 +5378,11 @@ function setActiveTimeZone(zone) {
   }
   return next;
 }
+function getBusinessTimeZone() {
+  return store().business ?? DEFAULT_TIME_ZONE;
+}
 function applyUserTimeZone(user, tenant) {
+  store().business = resolveTimeZone(null, tenant);
   return setActiveTimeZone(resolveTimeZone(user, tenant));
 }
 function subscribeTimeZone(listener) {
@@ -6562,6 +6567,7 @@ exports.formatMoneyInputValue = formatMoneyInputValue;
 exports.formatMoneyText = formatMoneyText;
 exports.formatTime = formatTime;
 exports.getActiveTimeZone = getActiveTimeZone;
+exports.getBusinessTimeZone = getBusinessTimeZone;
 exports.getPaymentMethodLabel = getPaymentMethodLabel;
 exports.imageFileToPngDataUrl = imageFileToPngDataUrl;
 exports.imageSrcSet = imageSrcSet;

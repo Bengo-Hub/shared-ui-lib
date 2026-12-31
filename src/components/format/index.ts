@@ -24,6 +24,7 @@ export {
   isValidTimeZone,
   resolveTimeZone,
   getActiveTimeZone,
+  getBusinessTimeZone,
   setActiveTimeZone,
   applyUserTimeZone,
   subscribeTimeZone,
@@ -36,5 +37,19 @@ export {
   type DateInput,
   type DateFormatOptions,
 } from './timezone';
+export {
+  dayISO,
+  todayISO,
+  addDays,
+  addMonths,
+  startOfWeek,
+  startOfMonth,
+  endOfMonth,
+  periodRange,
+  previousRange,
+  formatDayRange,
+  type DayRange,
+  type CalendarPeriod,
+} from './calendar';
 // The React hook useUserTimeZone is exported from the package root only, so this entry stays free
 // of React and server components can format dates from it.

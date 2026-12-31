@@ -5336,13 +5336,14 @@ function isValidTimeZone(zone) {
   validity.set(zone, ok);
   return ok;
 }
+var NOT_A_PLACE = /^(etc\/)?(utc|gmt|uct|universal|zulu)$/i;
 function resolveTimeZone(user, tenant) {
-  const candidates = [user?.profile?.timezone, user?.timezone, tenant?.timezone];
-  for (const zone of candidates) {
+  for (const zone of [user?.profile?.timezone, user?.timezone]) {
     const trimmed = typeof zone === "string" ? zone.trim() : zone;
-    if (isValidTimeZone(trimmed)) return trimmed;
+    if (isValidTimeZone(trimmed) && !NOT_A_PLACE.test(trimmed)) return trimmed;
   }
-  return DEFAULT_TIME_ZONE;
+  const tenantZone = tenant?.timezone?.trim();
+  return isValidTimeZone(tenantZone) ? tenantZone : DEFAULT_TIME_ZONE;
 }
 var STORE_KEY = /* @__PURE__ */ Symbol.for("@bengo-hub/shared-ui-lib/time-zone");
 function store() {
@@ -5366,7 +5367,11 @@ function setActiveTimeZone(zone) {
   }
   return next;
 }
+function getBusinessTimeZone() {
+  return store().business ?? DEFAULT_TIME_ZONE;
+}
 function applyUserTimeZone(user, tenant) {
+  store().business = resolveTimeZone(null, tenant);
   return setActiveTimeZone(resolveTimeZone(user, tenant));
 }
 function subscribeTimeZone(listener) {
@@ -6460,6 +6465,6 @@ async function imageFileToPngDataUrl(file) {
   }
 }
 
-export { AIRTEL_MONEY, AIRTEL_MONEY_MANUAL, AccountForm, AirtelMoneyLogo, AppSidebar, AppSidebarMenuButton, BANK, BANK_TRANSFER, BulkActionBar, CARD, CARD_MANUAL, CASH, CHEQUE, CURRENCY_META, CUSTOMER_ADVANCE, CardMark, CashMark, Checkbox, ColumnVisibilityButton, CookieNotice, CurrencyChangeConfirmModal, DEFAULT_LADDER_BUDGETS, DEFAULT_TIME_ZONE, DataTable, EMPTY_ACCOUNT_FORM, FunnelFilter, ImagePreview, LegalLinks, MEDIA_IMAGE_WIDTHS, MPESA_B2B, MPESA_B2C, MPESA_MANUAL, MPESA_MANUAL_STEP, MPESA_STK, MTN_MOMO, MTN_MOMO_MANUAL, MediaImage, MobileBottomNav, MoneyInput, MpesaLogo, MtnMomoLogo, OTHER_MANUAL, OfflineBar, OfflineSyncBanner, PAYMENT_METHOD_LABELS, PAYOUT_METHODS, PAYSTACK, PAY_SUPPLIER_METHODS, PLATFORM_LEGAL_ENTITY, PayHeroLogo, PaymentLadder, PaystackLogo, PdfPreview, PoweredByBadge, PwaUpdater, RECEIVE_METHODS, RichText, RichTextEditor, SETTLE_CREDIT_SALE_METHODS, SIGNATURE_API_PATHS, SSOLoginModal, STORE_CREDIT, SUPPORTED_CURRENCIES, SearchableCombobox, SettlementModal, SignatureApiError, SignaturePad, SortButton, SplitPayMark, SupplierForm, SyncedConfirmation, TableFooter, TenantLogo, ThemeToggleButton, TrackingIframeModal, TreasuryPaymentModal, applyUserTimeZone, createLadderRunner, decimalPlacesFor, deleteMySignature, exportRowsAsCsv, fetchMySignatureImage, fetchMySignatureMeta, formatCompactCurrency, formatCurrency, formatDate, formatDateTime, formatMoneyInputValue, formatMoneyText, formatTime, getActiveTimeZone, getPaymentMethodLabel, imageFileToPngDataUrl, imageSrcSet, isAccountFormValid, isManualEntryStep, isTransformableImage, isValidTimeZone, ladderSteps, legalUrls, mediaImageLoader, mediaImageLoaderFor, normalizeCurrency, normalizePaymentOptions, openCookieSettings, parseMoneyInput, paymentOptionsUrl, pollDelayMs, registerServiceWorker, resolveTimeZone, roundMoney, saveMySignature, serviceAppName, serviceBrandingEntry, serviceBrandingMap, serviceFullName, serviceShortName, setActiveTimeZone, showsManualStandalone, snapImageWidth, subscribeTimeZone, tenantBrandWord, toUserZone, transformImageUrl, usableSettlementMethods, useCookieConsent, useCookieConsentState, useDocumentPreview, useImagePreview, useOfflineSync, useOnlineStatus, usePaymentLadder, usePaymentOptions, useUserTimeZone };
+export { AIRTEL_MONEY, AIRTEL_MONEY_MANUAL, AccountForm, AirtelMoneyLogo, AppSidebar, AppSidebarMenuButton, BANK, BANK_TRANSFER, BulkActionBar, CARD, CARD_MANUAL, CASH, CHEQUE, CURRENCY_META, CUSTOMER_ADVANCE, CardMark, CashMark, Checkbox, ColumnVisibilityButton, CookieNotice, CurrencyChangeConfirmModal, DEFAULT_LADDER_BUDGETS, DEFAULT_TIME_ZONE, DataTable, EMPTY_ACCOUNT_FORM, FunnelFilter, ImagePreview, LegalLinks, MEDIA_IMAGE_WIDTHS, MPESA_B2B, MPESA_B2C, MPESA_MANUAL, MPESA_MANUAL_STEP, MPESA_STK, MTN_MOMO, MTN_MOMO_MANUAL, MediaImage, MobileBottomNav, MoneyInput, MpesaLogo, MtnMomoLogo, OTHER_MANUAL, OfflineBar, OfflineSyncBanner, PAYMENT_METHOD_LABELS, PAYOUT_METHODS, PAYSTACK, PAY_SUPPLIER_METHODS, PLATFORM_LEGAL_ENTITY, PayHeroLogo, PaymentLadder, PaystackLogo, PdfPreview, PoweredByBadge, PwaUpdater, RECEIVE_METHODS, RichText, RichTextEditor, SETTLE_CREDIT_SALE_METHODS, SIGNATURE_API_PATHS, SSOLoginModal, STORE_CREDIT, SUPPORTED_CURRENCIES, SearchableCombobox, SettlementModal, SignatureApiError, SignaturePad, SortButton, SplitPayMark, SupplierForm, SyncedConfirmation, TableFooter, TenantLogo, ThemeToggleButton, TrackingIframeModal, TreasuryPaymentModal, applyUserTimeZone, createLadderRunner, decimalPlacesFor, deleteMySignature, exportRowsAsCsv, fetchMySignatureImage, fetchMySignatureMeta, formatCompactCurrency, formatCurrency, formatDate, formatDateTime, formatMoneyInputValue, formatMoneyText, formatTime, getActiveTimeZone, getBusinessTimeZone, getPaymentMethodLabel, imageFileToPngDataUrl, imageSrcSet, isAccountFormValid, isManualEntryStep, isTransformableImage, isValidTimeZone, ladderSteps, legalUrls, mediaImageLoader, mediaImageLoaderFor, normalizeCurrency, normalizePaymentOptions, openCookieSettings, parseMoneyInput, paymentOptionsUrl, pollDelayMs, registerServiceWorker, resolveTimeZone, roundMoney, saveMySignature, serviceAppName, serviceBrandingEntry, serviceBrandingMap, serviceFullName, serviceShortName, setActiveTimeZone, showsManualStandalone, snapImageWidth, subscribeTimeZone, tenantBrandWord, toUserZone, transformImageUrl, usableSettlementMethods, useCookieConsent, useCookieConsentState, useDocumentPreview, useImagePreview, useOfflineSync, useOnlineStatus, usePaymentLadder, usePaymentOptions, useUserTimeZone };
 //# sourceMappingURL=index.js.map
 //# sourceMappingURL=index.js.map

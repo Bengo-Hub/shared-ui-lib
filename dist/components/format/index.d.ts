@@ -1,60 +1,51 @@
 export { C as CURRENCY_META, a as CurrencyMeta, S as SUPPORTED_CURRENCIES, d as decimalPlacesFor, f as formatCompactCurrency, b as formatCurrency, c as formatMoneyInputValue, e as formatMoneyText, n as normalizeCurrency, p as parseMoneyInput, r as roundMoney } from '../../currency-C6THqd4Q.js';
+import { D as DateInput } from '../../timezone-B8kxW7JK.js';
+export { a as DEFAULT_TIME_ZONE, b as DateFormatOptions, T as TimeZoneTenant, c as TimeZoneUser, d as applyUserTimeZone, f as formatDate, e as formatDateTime, g as formatTime, h as getActiveTimeZone, i as getBusinessTimeZone, j as isValidTimeZone, r as resolveTimeZone, s as setActiveTimeZone, k as subscribeTimeZone, t as toUserZone } from '../../timezone-B8kxW7JK.js';
 
 /**
- * Time zones for screens. SSO (auth-api) owns them and GET /api/v1/auth/me carries both:
- * `profile.timezone` for the signed-in person and `tenant.timezone` for the active organisation.
- * A screen shows times in the person's zone, then the organisation's, then Africa/Nairobi.
+ * Calendar days and periods for date fields, filters and reports, as "YYYY-MM-DD" strings.
  *
- * Each app calls `applyUserTimeZone(me, me.tenant)` once /me loads. From then on the formatters
- * below use that zone unless a call passes its own. Pure TypeScript, safe on the server, where
- * the active zone stays Africa/Nairobi.
+ * Two rules, owner decision 2026-12-31:
+ *  1. A day is the business's day (Africa/Nairobi unless the organisation has another zone).
+ *     `new Date().toISOString().slice(0, 10)` is the UTC day, which is yesterday in Nairobi until
+ *     3 am, and it turns the first of a month into the last day of the month before.
+ *  2. A month is the real month, from its first day. A window of the last 30 days loses its oldest
+ *     day every night, so its total can fall on a day with sales.
+ *
+ * Day arithmetic runs on UTC midnights of the calendar day, so no zone or clock change can move it.
  */
-declare const DEFAULT_TIME_ZONE = "Africa/Nairobi";
-/** The fields of the /me user this module reads. */
-interface TimeZoneUser {
-    profile?: {
-        timezone?: string | null;
-    } | null;
-    timezone?: string | null;
-}
-/** The fields of the /me tenant this module reads. */
-interface TimeZoneTenant {
-    timezone?: string | null;
-}
-type DateInput = Date | string | number | null | undefined;
-/**
- * Intl options plus a locale. Naming any date or time part (or dateStyle/timeStyle) replaces
- * the formatter's default parts; options such as hour12 alone merge with them.
- */
-interface DateFormatOptions extends Intl.DateTimeFormatOptions {
-    /** Defaults to en-KE ("14 Nov 2026"). */
-    locale?: string;
-    /** Returned for empty input. Unparseable strings come back unchanged. Defaults to ''. */
-    fallback?: string;
-}
-/** True when this runtime knows the IANA zone name. */
-declare function isValidTimeZone(zone: unknown): zone is string;
-/** The user's zone, then the tenant's, then Africa/Nairobi. Unknown names are skipped. */
-declare function resolveTimeZone(user?: TimeZoneUser | null, tenant?: TimeZoneTenant | null): string;
-/** The zone screens use right now. */
-declare function getActiveTimeZone(): string;
-/** Sets the zone screens use. An unknown name resets it to Africa/Nairobi. */
-declare function setActiveTimeZone(zone: string | null | undefined): string;
-/** Resolves the zone from a /me answer and makes it the active one. Returns the zone. */
-declare function applyUserTimeZone(user?: TimeZoneUser | null, tenant?: TimeZoneTenant | null): string;
-/** Calls `listener` whenever the active zone changes. Returns the unsubscribe function. */
-declare function subscribeTimeZone(listener: () => void): () => void;
-/** "14 Nov 2026" in the given zone, or the active zone when none is given. */
-declare function formatDate(value: DateInput, timeZone?: string | null, options?: DateFormatOptions): string;
-/** "14 Nov 2026, 01:30" (24 hour) in the given zone, or the active zone when none is given. */
-declare function formatDateTime(value: DateInput, timeZone?: string | null, options?: DateFormatOptions): string;
-/** "01:30" (24 hour) in the given zone, or the active zone when none is given. */
-declare function formatTime(value: DateInput, timeZone?: string | null, options?: DateFormatOptions): string;
-/**
- * For date-fns `format`, which always reads the browser's own zone: a Date whose local fields
- * (getDate, getHours and so on) show the wall clock of `date` in the given zone, or the active
- * zone. Display only: never send the result to an API, and never pass a calendar day.
- */
-declare function toUserZone(date: Date, timeZone?: string | null): Date;
 
-export { DEFAULT_TIME_ZONE, type DateFormatOptions, type DateInput, type TimeZoneTenant, type TimeZoneUser, applyUserTimeZone, formatDate, formatDateTime, formatTime, getActiveTimeZone, isValidTimeZone, resolveTimeZone, setActiveTimeZone, subscribeTimeZone, toUserZone };
+interface DayRange {
+    /** First day, YYYY-MM-DD. */
+    from: string;
+    /** Last day, included, YYYY-MM-DD. */
+    to: string;
+}
+type CalendarPeriod = 'day' | 'week' | 'two_weeks' | 'month' | 'quarter' | 'half_year' | 'year';
+/** The calendar day of an instant in the business's zone (or `zone`). Unparseable input gives ''. */
+declare function dayISO(value?: DateInput, zone?: string): string;
+/** Today in the business's zone. */
+declare function todayISO(zone?: string): string;
+/** The day `days` later, or earlier when negative. */
+declare function addDays(day: string, days: number): string;
+/** The same day `months` later. 31 becomes the last day of a shorter month. */
+declare function addMonths(day: string, months: number): string;
+/** Monday of the day's week. */
+declare function startOfWeek(day: string): string;
+declare function startOfMonth(day: string): string;
+declare function endOfMonth(day: string): string;
+/**
+ * The days of a period: the running one up to today, or with `back` the whole period that many
+ * periods ago. `periodRange('month')` is the first of this month to today, `periodRange('month', 1)`
+ * the whole of last month.
+ */
+declare function periodRange(period: CalendarPeriod, back?: number, today?: string): DayRange;
+/**
+ * What to compare a period with: the same days of the period before. A whole period is compared
+ * with the whole period before it, however many days that has.
+ */
+declare function previousRange(period: CalendarPeriod, range: DayRange): DayRange;
+/** "1 to 31 Dec 2026", so a reader sees which days a figure covers. */
+declare function formatDayRange({ from, to }: DayRange, locale?: string): string;
+
+export { type CalendarPeriod, DateInput, type DayRange, addDays, addMonths, dayISO, endOfMonth, formatDayRange, periodRange, previousRange, startOfMonth, startOfWeek, todayISO };

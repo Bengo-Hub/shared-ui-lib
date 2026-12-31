@@ -111,13 +111,14 @@ function isValidTimeZone(zone) {
   validity.set(zone, ok);
   return ok;
 }
+var NOT_A_PLACE = /^(etc\/)?(utc|gmt|uct|universal|zulu)$/i;
 function resolveTimeZone(user, tenant) {
-  const candidates = [user?.profile?.timezone, user?.timezone, tenant?.timezone];
-  for (const zone of candidates) {
+  for (const zone of [user?.profile?.timezone, user?.timezone]) {
     const trimmed = typeof zone === "string" ? zone.trim() : zone;
-    if (isValidTimeZone(trimmed)) return trimmed;
+    if (isValidTimeZone(trimmed) && !NOT_A_PLACE.test(trimmed)) return trimmed;
   }
-  return DEFAULT_TIME_ZONE;
+  const tenantZone = tenant?.timezone?.trim();
+  return isValidTimeZone(tenantZone) ? tenantZone : DEFAULT_TIME_ZONE;
 }
 var STORE_KEY = /* @__PURE__ */ Symbol.for("@bengo-hub/shared-ui-lib/time-zone");
 function store() {
@@ -141,7 +142,11 @@ function setActiveTimeZone(zone) {
   }
   return next;
 }
+function getBusinessTimeZone() {
+  return store().business ?? DEFAULT_TIME_ZONE;
+}
 function applyUserTimeZone(user, tenant) {
+  store().business = resolveTimeZone(null, tenant);
   return setActiveTimeZone(resolveTimeZone(user, tenant));
 }
 function subscribeTimeZone(listener) {
@@ -234,6 +239,97 @@ function toUserZone(date, timeZone) {
   return out;
 }
 
-export { CURRENCY_META, DEFAULT_TIME_ZONE, SUPPORTED_CURRENCIES, applyUserTimeZone, decimalPlacesFor, formatCompactCurrency, formatCurrency, formatDate, formatDateTime, formatMoneyInputValue, formatMoneyText, formatTime, getActiveTimeZone, isValidTimeZone, normalizeCurrency, parseMoneyInput, resolveTimeZone, roundMoney, setActiveTimeZone, subscribeTimeZone, toUserZone };
+// src/components/format/calendar.ts
+var DAY_MS = 864e5;
+var BARE_DAY = /^\d{4}-\d{2}-\d{2}$/;
+var dayFormatters = /* @__PURE__ */ new Map();
+function dayISO(value = /* @__PURE__ */ new Date(), zone = getBusinessTimeZone()) {
+  if (typeof value === "string" && BARE_DAY.test(value)) return value;
+  const date = value instanceof Date ? value : new Date(value ?? NaN);
+  if (Number.isNaN(date.getTime())) return "";
+  let f = dayFormatters.get(zone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-US", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" });
+    dayFormatters.set(zone, f);
+  }
+  const parts = {};
+  for (const { type, value: text } of f.formatToParts(date)) parts[type] = text;
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+function todayISO(zone) {
+  return dayISO(/* @__PURE__ */ new Date(), zone);
+}
+function utc(day) {
+  return /* @__PURE__ */ new Date(`${day}T00:00:00Z`);
+}
+function iso(date) {
+  return date.toISOString().slice(0, 10);
+}
+function addDays(day, days) {
+  return iso(new Date(utc(day).getTime() + days * DAY_MS));
+}
+function addMonths(day, months) {
+  const d = utc(day);
+  const first = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + months, 1));
+  const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  return iso(new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), Math.min(d.getUTCDate(), last))));
+}
+function startOfWeek(day) {
+  return addDays(day, -((utc(day).getUTCDay() + 6) % 7));
+}
+function startOfMonth(day) {
+  return `${day.slice(0, 7)}-01`;
+}
+function endOfMonth(day) {
+  return addDays(addMonths(startOfMonth(day), 1), -1);
+}
+var PERIOD_MONTHS = { month: 1, quarter: 3, half_year: 6, year: 12 };
+var PERIOD_DAYS = { day: 1, week: 7, two_weeks: 14 };
+function isMonthPeriod(period) {
+  return period in PERIOD_MONTHS;
+}
+function periodStart(period, day) {
+  if (period === "day") return day;
+  if (period === "week") return startOfWeek(day);
+  if (period === "two_weeks") return addDays(startOfWeek(day), -7);
+  const size = PERIOD_MONTHS[period];
+  const month = Number(day.slice(5, 7));
+  return addMonths(startOfMonth(day), -((month - 1) % size));
+}
+function shift(period, start, periods) {
+  return isMonthPeriod(period) ? addMonths(start, periods * PERIOD_MONTHS[period]) : addDays(start, periods * PERIOD_DAYS[period]);
+}
+function periodRange(period, back = 0, today = todayISO()) {
+  const start = periodStart(period, today);
+  if (back <= 0) return { from: start, to: today };
+  const from = shift(period, start, -back);
+  return { from, to: addDays(shift(period, from, 1), -1) };
+}
+function previousRange(period, range) {
+  const from = shift(period, range.from, -1);
+  const lastBefore = addDays(range.from, -1);
+  const whole = range.to === addDays(shift(period, range.from, 1), -1);
+  if (whole) return { from, to: lastBefore };
+  const days = Math.round((utc(range.to).getTime() - utc(range.from).getTime()) / DAY_MS);
+  const to = isMonthPeriod(period) ? addMonths(range.to, -PERIOD_MONTHS[period]) : addDays(from, days);
+  return { from, to: to > lastBefore ? lastBefore : to };
+}
+var rangeFormatters = /* @__PURE__ */ new Map();
+function formatDayRange({ from, to }, locale = "en-KE") {
+  let f = rangeFormatters.get(locale);
+  if (!f) {
+    f = new Intl.DateTimeFormat(locale, { timeZone: "UTC", month: "short" });
+    rangeFormatters.set(locale, f);
+  }
+  const month = (day) => f.format(utc(day));
+  const date = (day) => String(Number(day.slice(8)));
+  const end = `${date(to)} ${month(to)} ${to.slice(0, 4)}`;
+  if (from === to) return end;
+  if (from.slice(0, 4) !== to.slice(0, 4)) return `${date(from)} ${month(from)} ${from.slice(0, 4)} to ${end}`;
+  if (from.slice(0, 7) !== to.slice(0, 7)) return `${date(from)} ${month(from)} to ${end}`;
+  return `${date(from)} to ${end}`;
+}
+
+export { CURRENCY_META, DEFAULT_TIME_ZONE, SUPPORTED_CURRENCIES, addDays, addMonths, applyUserTimeZone, dayISO, decimalPlacesFor, endOfMonth, formatCompactCurrency, formatCurrency, formatDate, formatDateTime, formatDayRange, formatMoneyInputValue, formatMoneyText, formatTime, getActiveTimeZone, getBusinessTimeZone, isValidTimeZone, normalizeCurrency, parseMoneyInput, periodRange, previousRange, resolveTimeZone, roundMoney, setActiveTimeZone, startOfMonth, startOfWeek, subscribeTimeZone, toUserZone, todayISO };
 //# sourceMappingURL=index.js.map
 //# sourceMappingURL=index.js.map

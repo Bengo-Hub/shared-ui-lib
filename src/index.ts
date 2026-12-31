@@ -214,6 +214,7 @@ export {
   isValidTimeZone,
   resolveTimeZone,
   getActiveTimeZone,
+  getBusinessTimeZone,
   setActiveTimeZone,
   applyUserTimeZone,
   subscribeTimeZone,

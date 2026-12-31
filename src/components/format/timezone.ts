@@ -51,20 +51,29 @@ export function isValidTimeZone(zone: unknown): zone is string {
   return ok;
 }
 
-/** The user's zone, then the tenant's, then Africa/Nairobi. Unknown names are skipped. */
+// Nobody lives in "UTC": on a person's profile it is a default an old sign-up form stored, and it
+// showed every time three hours early in Nairobi.
+const NOT_A_PLACE = /^(etc\/)?(utc|gmt|uct|universal|zulu)$/i;
+
+/**
+ * The user's zone, then the tenant's, then Africa/Nairobi. Unknown names are skipped, and so is
+ * UTC on a person's profile.
+ */
 export function resolveTimeZone(user?: TimeZoneUser | null, tenant?: TimeZoneTenant | null): string {
-  const candidates = [user?.profile?.timezone, user?.timezone, tenant?.timezone];
-  for (const zone of candidates) {
+  for (const zone of [user?.profile?.timezone, user?.timezone]) {
     const trimmed = typeof zone === 'string' ? zone.trim() : zone;
-    if (isValidTimeZone(trimmed)) return trimmed;
+    if (isValidTimeZone(trimmed) && !NOT_A_PLACE.test(trimmed)) return trimmed;
   }
-  return DEFAULT_TIME_ZONE;
+  const tenantZone = tenant?.timezone?.trim();
+  return isValidTimeZone(tenantZone) ? tenantZone : DEFAULT_TIME_ZONE;
 }
 
-// The active zone lives on globalThis so every bundle entry (the root entry and /format each
-// carry a copy of this file) and every duplicate install share one value.
+// The zones live on globalThis so every bundle entry (the root entry and /format each carry a
+// copy of this file) and every duplicate install share one value.
 interface ZoneStore {
   zone: string;
+  /** The organisation's zone. Missing when an older copy of this file made the store. */
+  business?: string;
   listeners: Set<() => void>;
 }
 const STORE_KEY = Symbol.for('@bengo-hub/shared-ui-lib/time-zone');
@@ -95,8 +104,17 @@ export function setActiveTimeZone(zone: string | null | undefined): string {
   return next;
 }
 
-/** Resolves the zone from a /me answer and makes it the active one. Returns the zone. */
+/**
+ * The organisation's zone, Africa/Nairobi unless it has another. Days, months and report ranges
+ * use this one, not the person's, because the servers cut a business's days in its own zone.
+ */
+export function getBusinessTimeZone(): string {
+  return store().business ?? DEFAULT_TIME_ZONE;
+}
+
+/** Resolves the zones from a /me answer and makes them the active ones. Returns the screen zone. */
 export function applyUserTimeZone(user?: TimeZoneUser | null, tenant?: TimeZoneTenant | null): string {
+  store().business = resolveTimeZone(null, tenant);
   return setActiveTimeZone(resolveTimeZone(user, tenant));
 }
 
