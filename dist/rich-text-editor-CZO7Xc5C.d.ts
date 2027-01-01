@@ -113,4 +113,4 @@ declare function RichTextEditor({ value, onChange, placeholder, disabled, classN
 /** Field-friendly alias mirroring the Input/Textarea naming used elsewhere. */
 declare const RichText: typeof RichTextEditor;
 
-export { MENTION_LIMIT as M, RichText as R, type UploadedEditorImage as U, type MentionOption as a, RichTextEditor as b, type RichTextEditorApi as c, type RichTextEditorProps as d, createDataImage as e, filterMentions as f };
+export { MENTION_LIMIT as M, RichText as R, type UploadedEditorImage as U, RichTextEditor as a, type RichTextEditorApi as b, type RichTextEditorProps as c, type MentionOption as d, createDataImage as e, filterMentions as f };

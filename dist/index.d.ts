@@ -9,7 +9,7 @@ export { CreatedSupplier, SupplierBankFieldRenderArgs, SupplierForm, SupplierFor
 export { C as ComboboxOption, S as SearchableCombobox, a as SearchableComboboxProps } from './searchable-combobox-BU-y0sUG.js';
 import * as react_jsx_runtime from 'react/jsx-runtime';
 export { s as serviceAppName, a as serviceBrandingEntry, b as serviceBrandingMap, c as serviceFullName, d as serviceShortName, t as tenantBrandWord } from './service-name-0V_rOWyS.js';
-export { R as RichText, b as RichTextEditor, c as RichTextEditorApi, d as RichTextEditorProps, U as UploadedEditorImage } from './rich-text-editor-KJWWpPXD.js';
+export { R as RichText, a as RichTextEditor, b as RichTextEditorApi, c as RichTextEditorProps, U as UploadedEditorImage } from './rich-text-editor-CZO7Xc5C.js';
 export { B as BulkAction, a as BulkActionBar, C as Checkbox, c as ColumnFilterState, e as ColumnVisibilityButton, D as DataTable, f as DataTableColumn, g as DataTableProps, F as FilterMap, h as FilterOption, i as FunnelFilter, S as SortButton, j as SortDir, k as SortState, T as TableFooter, n as exportRowsAsCsv } from './export--_5Do4rL.js';
 export { ConsentCategory, CookieConsentState, CookieNotice, CookieNoticeProps, LegalLinks, LegalLinksProps, PLATFORM_LEGAL_ENTITY, legalUrls, openCookieSettings, useCookieConsent, useCookieConsentState } from './components/legal/index.js';
 export { ImageLoaderProps, MEDIA_IMAGE_WIDTHS, MediaImage, MediaImageProps, TransformOptions, imageSrcSet, isTransformableImage, mediaImageLoader, mediaImageLoaderFor, snapImageWidth, transformImageUrl } from './components/media/index.js';

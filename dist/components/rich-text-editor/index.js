@@ -9,7 +9,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { Undo2, Redo2, Type, Bold, Italic, Underline, Baseline, Highlighter, AlignLeft, AlignCenter, AlignRight, ListOrdered, List, Quote, Strikethrough, Link2, ImagePlus, RemoveFormatting, Heading2, Heading3, Link2Off } from 'lucide-react';
 import { useCallback, useRef, useState, useEffect } from 'react';
 import Image from '@tiptap/extension-image';
-import { jsxs, jsx } from 'react/jsx-runtime';
+import { jsxs, jsx, Fragment } from 'react/jsx-runtime';
 
 // src/components/rich-text-editor/rich-text-editor.tsx
 function createDataImage(names) {
@@ -417,8 +417,8 @@ function RichTextEditor({
                     return true;
                   }
                   if (event.key === "Enter" || event.key === "Tab") {
-                    const item = s.items[s.index];
-                    if (item) s.command({ id: item.id, label: item.label });
+                    const item2 = s.items[s.index];
+                    if (item2) s.command({ id: item2.id, label: item2.label });
                     return true;
                   }
                   if (event.key === "Escape") {
@@ -543,22 +543,22 @@ function RichTextEditor({
             "aria-label": "People to mention",
             className: "absolute z-50 max-h-64 w-60 overflow-y-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md",
             style: { top: suggest.top, left: suggest.left },
-            children: suggest.items.map((item, i) => /* @__PURE__ */ jsx("li", { role: "option", "aria-selected": i === suggest.index, children: /* @__PURE__ */ jsxs(
+            children: suggest.items.map((item2, i) => /* @__PURE__ */ jsx("li", { role: "option", "aria-selected": i === suggest.index, children: /* @__PURE__ */ jsxs(
               "button",
               {
                 type: "button",
                 onMouseDown: (e) => e.preventDefault(),
-                onClick: () => suggest.command({ id: item.id, label: item.label }),
+                onClick: () => suggest.command({ id: item2.id, label: item2.label }),
                 className: cx2(
                   "flex w-full flex-col items-start rounded px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground",
                   i === suggest.index && "bg-accent text-accent-foreground"
                 ),
                 children: [
-                  /* @__PURE__ */ jsx("span", { className: "truncate font-medium", children: item.label }),
-                  item.description && /* @__PURE__ */ jsx("span", { className: "truncate text-xs text-muted-foreground", children: item.description })
+                  /* @__PURE__ */ jsx("span", { className: "truncate font-medium", children: item2.label }),
+                  item2.description && /* @__PURE__ */ jsx("span", { className: "truncate text-xs text-muted-foreground", children: item2.description })
                 ]
               }
-            ) }, item.id))
+            ) }, item2.id))
           }
         )
       ]
@@ -567,6 +567,209 @@ function RichTextEditor({
 }
 var RichText = RichTextEditor;
 
-export { EMAIL_COLORS, EMAIL_FONT_SIZES, EmailToolbar, MENTION_LIMIT, RichText, RichTextEditor, createDataImage, filterMentions };
+// src/components/rich-text-editor/caption-text.ts
+var BULLET = "\u2022 ";
+var bulletLine = /^\s*\u2022\s+(.*)$/;
+var numberLine = /^\s*(\d{1,3})[.)]\s+(.*)$/;
+var SKIP = /* @__PURE__ */ new Set(["STYLE", "SCRIPT", "HEAD", "META", "TITLE", "TEMPLATE", "NOSCRIPT", "SVG", "BUTTON"]);
+var SPACED = /* @__PURE__ */ new Set(["P", "H1", "H2", "H3", "H4", "H5", "H6", "BLOCKQUOTE", "PRE", "UL", "OL", "TABLE", "HR"]);
+var LINES = /* @__PURE__ */ new Set(["DIV", "SECTION", "ARTICLE", "HEADER", "FOOTER", "MAIN", "LI", "TR", "DT", "DD", "FIGURE", "FIGCAPTION"]);
+function tidy(text) {
+  return text.replace(/\r\n?/g, "\n").replace(/\u00a0/g, " ").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").replace(/^\n+|\s+$/g, "");
+}
+function captionFromHtml(root) {
+  let out = "";
+  const breakLine = (lines) => {
+    if (!out || lines === 0) return;
+    const have = /\n*$/.exec(out)[0].length;
+    out = out.replace(/ +(?=\n*$)/, "") + "\n".repeat(Math.max(0, lines - have));
+  };
+  const walk = (node, mark, nested) => {
+    if (node.nodeType === 3) {
+      const text = (node.nodeValue ?? "").replace(/\s+/g, " ");
+      out += /(^|\s)$/.test(out) ? text.replace(/^ /, "") : text;
+      return;
+    }
+    const name = node.nodeName.toUpperCase();
+    if (SKIP.has(name)) return;
+    if (name === "BR") {
+      out = out.replace(/ +$/, "") + "\n";
+      return;
+    }
+    if (name === "IMG") {
+      const alt = node.getAttribute?.("alt") ?? "";
+      if (/\p{Extended_Pictographic}/u.test(alt) && [...alt].length <= 8) out += alt;
+      return;
+    }
+    const list = name === "UL" || name === "OL";
+    const gap = nested && name === "P" ? 0 : nested && list ? 1 : SPACED.has(name) ? 2 : LINES.has(name) ? 1 : 0;
+    breakLine(gap);
+    if (name === "LI") out += mark ?? BULLET;
+    let n = Number(node.getAttribute?.("start") ?? 1) || 1;
+    for (const child of Array.from(node.childNodes)) {
+      const isItem = child.nodeName.toUpperCase() === "LI";
+      walk(child, isItem && name === "OL" ? `${n++}. ` : null, nested || name === "LI");
+    }
+    breakLine(gap);
+  };
+  walk(root, null, false);
+  return captionFromMarkdown(out);
+}
+function captionFromMarkdown(text) {
+  return tidy(
+    text.replace(/[\u{1D400}-\u{1D7FF}]/gu, (sign) => sign.normalize("NFKC")).replace(/^[ \t]*#{1,6}[ \t]+/gm, "").replace(/^([ \t]*)[*-][ \t]+(?=\S)/gm, `$1${BULLET}`).replace(/(\*\*|__)(?=\S)([^\n]*?\S)\1/g, "$2").replace(/(^|[\s(])\*(?=\S)([^*\n]*?\S)\*(?=$|[\s).,!?:;])/gm, "$1$2").replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, "$1: $2")
+  );
+}
+var paragraph = (line) => line ? { type: "paragraph", content: [{ type: "text", text: line }] } : { type: "paragraph" };
+var item = (line) => ({ type: "listItem", content: [paragraph(line)] });
+function captionToDoc(text) {
+  const content = [];
+  for (const line of text.replace(/\r\n?/g, "\n").split("\n")) {
+    const last = content[content.length - 1];
+    const bullet = bulletLine.exec(line);
+    const number = bullet ? null : numberLine.exec(line);
+    if (bullet) {
+      if (last?.type === "bulletList") last.content.push(item(bullet[1]));
+      else content.push({ type: "bulletList", content: [item(bullet[1])] });
+    } else if (number) {
+      const n = Number(number[1]);
+      const next = last?.type === "orderedList" ? Number(last.attrs?.start ?? 1) + last.content.length : null;
+      if (n === next) last.content.push(item(number[2]));
+      else content.push({ type: "orderedList", attrs: { start: n }, content: [item(number[2])] });
+    } else {
+      content.push(paragraph(line));
+    }
+  }
+  return { type: "doc", content };
+}
+function inline(node) {
+  return (node.content ?? []).map((n) => n.type === "hardBreak" ? "\n" : n.text ?? inline(n)).join("");
+}
+function linesOf(node) {
+  if (node.type !== "bulletList" && node.type !== "orderedList") return [inline(node)];
+  const start = Number(node.attrs?.start ?? 1) || 1;
+  return (node.content ?? []).flatMap((li, i) => {
+    const mark = node.type === "bulletList" ? BULLET : `${start + i}. `;
+    const lines = (li.content ?? []).flatMap(linesOf);
+    return [mark + (lines[0] ?? ""), ...lines.slice(1)];
+  });
+}
+function docToCaption(doc) {
+  const text = (doc.content ?? []).flatMap(linesOf).join("\n");
+  return text.trim() ? text : "";
+}
+function cx3(...classes) {
+  return classes.filter(Boolean).join(" ");
+}
+function Tool({ icon: Icon, label, active, disabled, onClick }) {
+  return /* @__PURE__ */ jsx(
+    "button",
+    {
+      type: "button",
+      "aria-label": label,
+      "aria-pressed": active,
+      title: label,
+      disabled,
+      onMouseDown: (e) => e.preventDefault(),
+      onClick,
+      className: cx3(
+        "inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-40",
+        active && "bg-primary/10 text-primary"
+      ),
+      children: /* @__PURE__ */ jsx(Icon, { className: "size-4", "aria-hidden": true })
+    }
+  );
+}
+function Tools({ editor, disabled }) {
+  const chain = () => editor.chain().focus();
+  return /* @__PURE__ */ jsxs("div", { role: "toolbar", "aria-label": "Formatting", className: "flex flex-wrap items-center gap-0.5 border-b border-border bg-muted/30 p-1.5", children: [
+    /* @__PURE__ */ jsx(Tool, { icon: List, label: "Bullet list", disabled, active: editor.isActive("bulletList"), onClick: () => chain().toggleBulletList().run() }),
+    /* @__PURE__ */ jsx(Tool, { icon: ListOrdered, label: "Numbered list", disabled, active: editor.isActive("orderedList"), onClick: () => chain().toggleOrderedList().run() }),
+    /* @__PURE__ */ jsx("span", { className: "mx-1 h-5 w-px bg-border", "aria-hidden": true }),
+    /* @__PURE__ */ jsx(Tool, { icon: Undo2, label: "Undo", disabled: disabled || !editor.can().undo(), onClick: () => chain().undo().run() }),
+    /* @__PURE__ */ jsx(Tool, { icon: Redo2, label: "Redo", disabled: disabled || !editor.can().redo(), onClick: () => chain().redo().run() })
+  ] });
+}
+function CaptionEditor({ value, onChange, maxLength, placeholder, disabled, className, id, ariaLabelledBy, ariaLabel, ariaDescribedBy, minHeight = "140px" }) {
+  const changeRef = useRef(onChange);
+  changeRef.current = onChange;
+  const sentRef = useRef(value);
+  const editor = useEditor({
+    immediatelyRender: false,
+    shouldRerenderOnTransaction: true,
+    // the buttons show where the caret stands
+    editable: !disabled,
+    extensions: [
+      // trailingNode would put an empty line after a caption that ends with a list.
+      StarterKit.configure({ blockquote: false, bold: false, code: false, codeBlock: false, heading: false, horizontalRule: false, italic: false, link: false, strike: false, trailingNode: false, underline: false }),
+      ...placeholder ? [Placeholder.configure({ placeholder })] : []
+    ],
+    content: captionToDoc(value),
+    editorProps: {
+      // Copied text has the lines and bullets the editor shows, not an empty line after each one.
+      clipboardTextSerializer: (slice) => docToCaption({ content: slice.content.toJSON() ?? [] }),
+      handlePaste: (_view, event) => {
+        const data = event.clipboardData;
+        const html = data?.getData("text/html");
+        const text = html && !html.includes("data-pm-slice") ? captionFromHtml(new DOMParser().parseFromString(html, "text/html").body) : captionFromMarkdown(data?.getData("text/plain") ?? "");
+        if (!text) return false;
+        event.preventDefault();
+        const nodes = captionToDoc(text).content ?? [];
+        const single = nodes.length === 1 && nodes[0].type === "paragraph";
+        editorRef.current?.commands.insertContent(single ? { type: "text", text } : nodes);
+        return true;
+      },
+      attributes: {
+        class: cx3(
+          "w-full px-3 py-2 text-sm text-foreground focus:outline-none [&_li_p]:m-0 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:min-h-5 [&_ul]:list-disc [&_ul]:pl-5",
+          "[&_p.is-editor-empty:first-child]:before:pointer-events-none [&_p.is-editor-empty:first-child]:before:float-left [&_p.is-editor-empty:first-child]:before:h-0 [&_p.is-editor-empty:first-child]:before:text-muted-foreground [&_p.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]",
+          disabled && "cursor-not-allowed opacity-60"
+        ),
+        style: `min-height: ${minHeight}`,
+        role: "textbox",
+        "aria-multiline": "true",
+        ...ariaLabel ? { "aria-label": ariaLabel } : {},
+        ...ariaLabelledBy ? { "aria-labelledby": ariaLabelledBy } : {},
+        ...ariaDescribedBy ? { "aria-describedby": ariaDescribedBy } : {},
+        ...disabled ? { "aria-disabled": "true" } : {}
+      }
+    },
+    onUpdate: ({ editor: ed }) => {
+      sentRef.current = docToCaption(ed.getJSON());
+      changeRef.current(sentRef.current);
+    }
+  });
+  const editorRef = useRef(editor);
+  editorRef.current = editor;
+  useEffect(() => {
+    if (!editor || value === sentRef.current) return;
+    sentRef.current = value;
+    editor.commands.setContent(captionToDoc(value), { emitUpdate: false });
+  }, [value, editor]);
+  useEffect(() => {
+    editor?.setEditable(!disabled, false);
+  }, [disabled, editor]);
+  const over = maxLength !== void 0 && value.length > maxLength;
+  return /* @__PURE__ */ jsxs(
+    "div",
+    {
+      id,
+      className: cx3(
+        "overflow-hidden rounded-lg border bg-background shadow-sm focus-within:ring-1",
+        over ? "border-destructive focus-within:ring-destructive" : "border-input focus-within:ring-ring",
+        className
+      ),
+      children: [
+        editor ? /* @__PURE__ */ jsxs(Fragment, { children: [
+          /* @__PURE__ */ jsx(Tools, { editor, disabled }),
+          /* @__PURE__ */ jsx(EditorContent, { editor, className: "max-h-80 overflow-y-auto" })
+        ] }) : /* @__PURE__ */ jsx("div", { className: "h-44 animate-pulse bg-muted/40" }),
+        maxLength !== void 0 && /* @__PURE__ */ jsx("p", { "aria-live": over ? "polite" : "off", className: cx3("border-t border-border px-3 py-1 text-right text-xs", over ? "font-medium text-destructive" : "text-muted-foreground"), children: over ? `${value.length - maxLength} too many of ${maxLength} characters` : `${value.length} of ${maxLength} characters` })
+      ]
+    }
+  );
+}
+
+export { CaptionEditor, EMAIL_COLORS, EMAIL_FONT_SIZES, EmailToolbar, MENTION_LIMIT, RichText, RichTextEditor, captionFromHtml, captionFromMarkdown, createDataImage, filterMentions };
 //# sourceMappingURL=index.js.map
 //# sourceMappingURL=index.js.map
